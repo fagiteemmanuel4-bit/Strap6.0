@@ -59,9 +59,9 @@
   };
   const productCard = p => {
     const image=validUrl(p.image_url), fav=!!favourites[p.id];
-    return '<article class="bs-card"><a class="bs-card-media" href="'+baseUrl+'/product/'+encodeURIComponent(p.slug)+'">'+
+    return '<article class="bs-card"><div class="bs-card-media"><a class="bs-card-image-link" href="'+baseUrl+'/product/'+encodeURIComponent(p.slug)+'">'+
       (image?'<img loading="lazy" src="'+safe(image)+'" alt="'+safe(p.title)+'">':'<div class="bs-no-image">Image not available</div>')+
-      '<span class="bs-quick"><button type="button" data-quick="'+safe(p.id)+'">'+icon("eye")+' Quick view</button></span></a>'+
+      '</a><span class="bs-quick"><button type="button" data-quick="'+safe(p.id)+'">'+icon("eye")+' Quick view</button></span></div>'+
       '<button class="bs-fav '+(fav?'active':'')+'" data-fav="'+safe(p.id)+'" aria-label="'+(fav?'Remove from':'Add to')+' favourites">'+icon("heart")+'</button>'+
       '<div class="bs-card-body">'+(p.category?'<div class="bs-category">'+safe(p.category)+'</div>':'')+
       '<a class="bs-card-title" href="'+baseUrl+'/product/'+encodeURIComponent(p.slug)+'">'+safe(p.title)+'</a>'+
@@ -80,7 +80,7 @@
   };
   const cartPage = () => {
     const rows=cartRows(), fee=Number(settings().deliveryFee)||0, sub=total(), sum=sub+fee;
-    const items=rows.map(x=>'<div class="bs-cart-row"><img src="'+safe(validUrl(x.product.image_url)||"")+'" alt="'+safe(x.product.title)+'"><div><p class="bs-cart-item-name">'+safe(x.product.title)+'</p><div class="bs-cart-item-price">'+money(x.product.price,data.store.currency)+' each</div><div class="bs-qty"><button data-qty="'+safe(x.product.id)+'" data-delta="-1" aria-label="Decrease quantity">−</button><span>'+x.qty+'</span><button data-qty="'+safe(x.product.id)+'" data-delta="1" aria-label="Increase quantity">+</button></div></div><div class="bs-line-total">'+money(x.product.price*x.qty,data.store.currency)+'<br><button class="bs-remove" data-remove="'+safe(x.product.id)+'">Remove</button></div></div>').join("");
+    const items=rows.map(x=>'<div class="bs-cart-row">'+(validUrl(x.product.image_url)?'<img src="'+safe(validUrl(x.product.image_url))+'" alt="'+safe(x.product.title)+'">':'<div class="bs-cart-image-placeholder">No image</div>')+'<div><p class="bs-cart-item-name">'+safe(x.product.title)+'</p><div class="bs-cart-item-price">'+money(x.product.price,data.store.currency)+' each</div><div class="bs-qty"><button data-qty="'+safe(x.product.id)+'" data-delta="-1" aria-label="Decrease quantity">−</button><span>'+x.qty+'</span><button data-qty="'+safe(x.product.id)+'" data-delta="1" aria-label="Increase quantity">+</button></div></div><div class="bs-line-total">'+money(x.product.price*x.qty,data.store.currency)+'<br><button class="bs-remove" data-remove="'+safe(x.product.id)+'">Remove</button></div></div>').join("");
     return '<div class="bs-shell bs-cart-page"><div class="bs-cart-head"><div><h1>Shopping Cart</h1><p>'+cartCount()+' '+(cartCount()===1?'item':'items')+' in your cart</p></div><a class="bs-text-link" href="'+baseUrl+'">← Continue shopping</a></div>'+
       (rows.length?'<div class="bs-cart-layout"><section class="bs-panel"><h2>Cart items</h2>'+items+'<button class="bs-remove" id="bs-clear-cart">Clear all items</button></section>'+
       '<aside class="bs-panel bs-summary"><h2>Order summary</h2><div class="bs-summary-line"><span>Subtotal ('+cartCount()+' items)</span><strong>'+money(sub,data.store.currency)+'</strong></div><div class="bs-summary-line"><span>Delivery fee</span><strong>'+money(fee,data.store.currency)+'</strong></div><div class="bs-summary-line bs-summary-total"><span>Total</span><strong>'+money(sum,data.store.currency)+'</strong></div>'+
