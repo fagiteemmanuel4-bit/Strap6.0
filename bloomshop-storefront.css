@@ -23,7 +23,7 @@ body.bloom-store{margin:0;background:#fff;color:var(--bs-ink);font-family:Inter,
 .bs-icon-btn{width:42px;height:42px;border:0;background:transparent;border-radius:50%;display:grid;place-items:center;color:#374151;cursor:pointer;position:relative}
 .bs-icon-btn:hover{background:#f3f4f6}
 .bs-count{position:absolute;right:-1px;top:-2px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:var(--bs-primary);color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center}
-.bs-menu-btn{display:none}
+.bs-menu-btn{display:none}.bs-mobile-nav{display:none}
 .bs-mobile-search{display:none;padding:0 0 14px}
 .bs-main{min-height:55vh}
 .bs-intro{padding:62px 20px 48px;text-align:center}
