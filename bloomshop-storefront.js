@@ -121,10 +121,10 @@
   const bind = () => {
     updateCount();
     const search=$("#bs-search"), mobileSearch=$("#bs-search-mobile");
-    [search,mobileSearch].filter(Boolean).forEach(el=>el.addEventListener("input",e=>{searchText=e.target.value;render();const a=$("#bs-search"),b=$("#bs-search-mobile");if(a)a.value=searchText;if(b)b.value=searchText;}));
-    const menu=$("#bs-menu");if(menu)menu.onclick=()=>$("#bs-mobile-nav").classList.toggle("open");
-    const searchOpen=$("#bs-search-open");if(searchOpen)searchOpen.onclick=()=>{const m=$("#bs-mobile-search");m.hidden=!m.hidden;if(!m.hidden)$("#bs-search-mobile").focus()};
-    const cartOpen=$("#bs-cart-open");if(cartOpen)cartOpen.onclick=()=>{location.hash="cart";render();window.scrollTo(0,0)};
+    [search,mobileSearch].filter(Boolean).forEach(el=>{if(el.dataset.bound)return;el.dataset.bound="1";el.addEventListener("input",e=>{searchText=e.target.value;render();const a=$("#bs-search"),b=$("#bs-search-mobile");if(a)a.value=searchText;if(b)b.value=searchText;});});
+    const menu=$("#bs-menu");if(menu&&!menu.dataset.bound){menu.dataset.bound="1";menu.onclick=()=>$("#bs-mobile-nav").classList.toggle("open");}
+    const searchOpen=$("#bs-search-open");if(searchOpen&&!searchOpen.dataset.bound){searchOpen.dataset.bound="1";searchOpen.onclick=()=>{const m=$("#bs-mobile-search");m.hidden=!m.hidden;if(!m.hidden)$("#bs-search-mobile").focus()};}
+    const cartOpen=$("#bs-cart-open");if(cartOpen&&!cartOpen.dataset.bound){cartOpen.dataset.bound="1";cartOpen.onclick=()=>{location.hash="cart";render();window.scrollTo(0,0)};}
     app.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>add(data.products.find(p=>p.id===b.dataset.add))));
     app.querySelectorAll("[data-quick]").forEach(b=>b.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();showQuick(b.dataset.quick)}));
     app.querySelectorAll("[data-fav]").forEach(b=>b.addEventListener("click",()=>{favourites[b.dataset.fav]=!favourites[b.dataset.fav];saveFavs();b.classList.toggle("active",!!favourites[b.dataset.fav])}));
