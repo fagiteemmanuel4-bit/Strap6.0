@@ -157,7 +157,7 @@
         const response=await fetch("/api/storefront/order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)}),result=await response.json();
         if(!response.ok||!result.ok)throw new Error(result.msg||"Order could not be placed");
         cart={};saveCart();app.innerHTML='<div class="bs-shell bs-cart-page"><section class="bs-panel bs-empty"><strong>Order received</strong><p>Your order #'+safe(result.order.order_number)+' has been sent to the seller.</p><p>'+(method==="bank_transfer"?"The seller will manually review your payment proof or transfer details.":"You selected Pay on Delivery.")+'</p><a class="bs-text-link" href="'+baseUrl+'">Continue shopping</a></section></div>';
-        location.hash="";updateCount();window.scrollTo(0,0);
+        history.replaceState(null,"",baseUrl);updateCount();window.scrollTo(0,0);
       }catch(err){toast(err.message||"Please try again");btn.disabled=false;btn.textContent="Place order"}
     });
   };
@@ -165,7 +165,7 @@
   async function load(){
     const response=await fetch("/api/storefront/public?slug="+encodeURIComponent(cfg.slug)),result=await response.json();
     if(!response.ok||!result.ok)throw new Error(result.msg||"Store unavailable");
-    data=result;document.title=(cfg.product?((data.products.find(p=>p.slug===cfg.product)||{}).title+" · "):"")+storeName();
+    data=result;const footerRoot=$("#bs-footer-root");if(footerRoot)footerRoot.innerHTML=footer();document.title=(cfg.product?((data.products.find(p=>p.slug===cfg.product)||{}).title+" · "):"")+storeName();
     document.body.classList.add("bloom-store");
     render();window.addEventListener("hashchange",onHash);
   }
