@@ -10,7 +10,7 @@ test('product selection returns to count and Clear only', () => {
   assert.notEqual(start, -1, 'selection bar must exist');
   assert.notEqual(end, -1, 'selection bar must end before product body');
   const bar = source.slice(start, end);
-  assert.match(bar, /<b><\\/b>/);
+  assert.ok(bar.includes('<b></b>'), 'selection count label must remain');
   assert.match(bar, /id="pm-clear">Clear/);
   for (const id of ['pm-sel-import','pm-sel-publish','pm-sel-share','pm-export-toggle']) {
     assert.ok(!bar.includes(id), id + ' must not appear in the selection bar');
