@@ -1361,6 +1361,7 @@ H['storefront/enquiry'] = async req => {
   if(name.length<2||quantity<1||quantity>99) return [400,{ok:false,msg:'Enter your name and a valid quantity.'}];
   const ip=String(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||'').split(',')[0].trim().slice(0,80)||'unknown';
   if(await actionBlocked(req,ip,'store-enquiry')) return [429,{ok:false,msg:'Too many requests. Please wait before trying again.'}];
+  await recordAction(req,ip,'store-enquiry').catch(()=>{});
   const p=(await q("select id,title,price,product_snapshot from store_products where id=$1 and store_id=$2 and visible=true limit 1",[productId,store.id]))[0];
   if(!p) return [404,{ok:false,msg:'This product is unavailable.'}];
   const snap=p.product_snapshot||{}; if(snap.tracked&&(Number(snap.qty)||0)<quantity) return [409,{ok:false,msg:'There is not enough stock for this quantity.'}];
@@ -1370,7 +1371,6 @@ H['storefront/enquiry'] = async req => {
     enquiry=(await client.query("select 'ENQ-'||currval('public.store_enquiries_reference_seq')::text as reference_code")).rows[0];
     await client.query('COMMIT');
   } catch(e) { await client.query('ROLLBACK').catch(()=>{}); throw e; } finally { client.release(); }
-  await recordAction(req,ip,'store-enquiry').catch(()=>{});
   return [201,{ok:true,enquiry}];
 };
 
