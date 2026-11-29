@@ -172,7 +172,7 @@ window.StrapSettings = (() => {
     root.addEventListener('click', async e => {
       const t = e.target;
       if (t.closest('[data-back]')) return go('root');
-      const n = t.closest('[data-nav]'); if (n) return go(n.dataset.nav);
+      const n = t.closest('[data-nav]'); if (n) { if (n.dataset.nav === 'online') return ctx.go('online'); return go(n.dataset.nav); }
       if (t.closest('[data-out]')) return ctx.signOut();
       if (t.closest('[data-name]')) {
         const sh = sheet({ title: 'Store name', body: `<label class="pm-fl"><span>Store name</span><input id="st-nm" type="text" value="${esc(ctx.store.bizname || '')}" maxlength="60" autocomplete="off"></label><button type="button" class="pm-add wide" data-ok>Save</button>` });
