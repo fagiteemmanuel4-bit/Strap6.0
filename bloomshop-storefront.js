@@ -5,6 +5,82 @@
   const safe = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const validUrl = v => /^(https?:\/\/|\/)/i.test(String(v || "")) ? String(v) : "";
   const money = (n, currency) => { try { return new Intl.NumberFormat(undefined,{style:"currency",currency:currency || "NGN",maximumFractionDigits:2}).format(Number(n)||0); } catch(e) { return (currency || "")+" "+(Number(n)||0).toLocaleString(); } };
+  const bloomClasses = {
+    "bs-shell":"container mx-auto px-4 sm:px-6 lg:px-8",
+    "bs-topline":"bg-primary text-primary-foreground text-center text-xs py-2 px-4",
+    "bs-header":"sticky top-0 z-50 transition-all duration-300 bg-white/80 backdrop-blur-md border-b border-gray-200 shadow-sm",
+    "bs-header-inner":"flex items-center justify-between gap-4 py-4",
+    "bs-brand":"text-2xl tracking-tight text-gray-900 hover:text-gray-700 transition-colors flex items-center gap-2 font-semibold",
+    "bs-nav":"hidden md:flex items-center space-x-1",
+    "bs-search":"hidden lg:flex relative flex-1 max-w-md mx-8",
+    "bs-actions":"flex items-center space-x-2 sm:space-x-4",
+    "bs-icon-btn":"relative p-2 rounded-full hover:bg-gray-100 transition-colors text-gray-700 border-0 bg-transparent cursor-pointer",
+    "bs-count":"absolute -top-1 -right-1 bg-primary text-white text-xs font-bold rounded-full min-w-5 h-5 flex items-center justify-center px-1",
+    "bs-menu-btn":"md:hidden",
+    "bs-mobile-nav":"md:hidden mt-4 flex flex-col space-y-3 pb-4 border-b border-gray-200",
+    "bs-mobile-search":"lg:hidden mt-4",
+    "bs-main":"flex-grow bg-background",
+    "bs-intro":"text-center mx-auto py-8 sm:py-12 lg:py-16 space-y-3",
+    "bs-eyebrow":"inline-flex items-center gap-2 bg-accent/20 text-accent-foreground rounded-full px-3 py-1 text-xs font-semibold mb-3",
+    "bs-banner":"max-w-7xl mx-auto mb-10 rounded-xl overflow-hidden bg-muted",
+    "bs-section-head":"flex items-end justify-between gap-4 mb-6",
+    "bs-catalogue":"max-w-7xl mx-auto pb-16",
+    "bs-grid":"grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 max-w-7xl mx-auto",
+    "bs-card":"group overflow-hidden bg-card border-border hover:shadow-lg transition-all duration-300 hover:-translate-y-1 rounded-xl border text-card-foreground shadow",
+    "bs-card-media":"relative overflow-hidden",
+    "bs-card-image-link":"block relative aspect-square overflow-hidden bg-muted",
+    "bs-no-image":"w-full h-full min-h-40 bg-muted flex items-center justify-center text-muted-foreground text-sm",
+    "bs-fav":"absolute top-3 right-3 z-10 bg-background/80 backdrop-blur-sm hover:bg-background rounded-full p-2 border-0 cursor-pointer",
+    "bs-quick":"absolute inset-0 bg-background/60 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center gap-2",
+    "bs-card-body":"p-4 space-y-3",
+    "bs-card-title":"block font-semibold text-foreground line-clamp-2 hover:text-primary transition-colors",
+    "bs-category":"text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1",
+    "bs-price":"text-lg font-bold text-foreground",
+    "bs-add":"inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm text-sm font-medium transition-colors h-10 px-4 py-2 w-full bg-primary text-primary-foreground shadow hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50",
+    "bs-empty":"col-span-full flex flex-col items-center justify-center py-16 text-center bg-muted/40 rounded-xl text-muted-foreground",
+    "bs-product":"grid lg:grid-cols-2 gap-12 mb-16 py-8",
+    "bs-product-image":"rounded-xl shadow-lg overflow-hidden mb-4 w-full min-h-72 flex items-center justify-center bg-muted",
+    "bs-product-info":"space-y-6",
+    "bs-breadcrumb":"flex items-center gap-2 text-sm text-muted-foreground mb-6 flex-wrap",
+    "bs-product-desc":"text-muted-foreground leading-relaxed whitespace-pre-line",
+    "bs-product-meta":"border-t border-border mt-7 pt-5 text-sm text-muted-foreground grid gap-2",
+    "bs-cart-page":"container mx-auto px-4 sm:px-6 lg:px-8 py-8",
+    "bs-cart-head":"flex items-center justify-between gap-4 mb-8",
+    "bs-text-link":"text-sm font-medium text-primary hover:underline underline-offset-4",
+    "bs-cart-layout":"grid lg:grid-cols-3 gap-8 items-start",
+    "bs-panel":"rounded-xl border bg-card text-card-foreground shadow p-6",
+    "bs-cart-row":"flex items-start gap-4 py-4 border-b border-border",
+    "bs-cart-image-placeholder":"w-24 h-24 rounded-lg bg-muted flex items-center justify-center text-muted-foreground text-xs shrink-0",
+    "bs-cart-item-name":"font-semibold text-foreground",
+    "bs-cart-item-price":"text-sm text-muted-foreground mt-1",
+    "bs-qty":"inline-flex items-center border border-border rounded-lg overflow-hidden mt-3",
+    "bs-remove":"text-sm text-muted-foreground hover:text-destructive underline underline-offset-4",
+    "bs-line-total":"text-right text-base font-semibold text-foreground ml-auto",
+    "bs-summary":"sticky top-4",
+    "bs-summary-line":"flex justify-between gap-3 text-sm py-2 text-muted-foreground",
+    "bs-summary-total":"flex justify-between border-t border-border pt-4 mt-3 text-lg font-semibold text-foreground",
+    "bs-checkout-form":"space-y-5 pt-6 mt-6 border-t border-border",
+    "bs-fields":"grid grid-cols-1 sm:grid-cols-2 gap-4",
+    "bs-field":"flex flex-col gap-2 text-sm font-medium text-foreground",
+    "bs-choice":"flex items-center gap-2 text-sm text-foreground my-3",
+    "bs-bank":"bg-accent/20 border border-border rounded-lg p-4 text-sm leading-relaxed my-4",
+    "bs-muted":"text-xs text-muted-foreground leading-relaxed",
+    "bs-primary-btn":"inline-flex items-center justify-center gap-2 rounded-sm text-sm font-medium h-11 px-5 w-full bg-primary text-primary-foreground shadow hover:bg-primary/90 disabled:opacity-50",
+    "bs-notice":"hidden rounded-lg bg-accent/20 text-accent-foreground text-sm p-3 my-4",
+    "bs-footer":"bg-background border-t border-border mt-16",
+    "bs-footer-grid":"grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-8 py-12",
+    "bs-footer-brand":"text-2xl tracking-tight text-foreground font-semibold mb-3",
+    "bs-footer-bottom":"py-6 border-t border-border flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-muted-foreground",
+    "bs-loading":"py-20 text-center text-muted-foreground",
+    "bs-toast":"fixed z-50 bottom-6 left-1/2 -translate-x-1/2 rounded-full bg-foreground text-background px-5 py-3 text-sm font-medium shadow-lg transition-all",
+    "bs-overlay":"fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4",
+    "bs-modal":"w-full max-w-lg max-h-[90vh] overflow-auto rounded-xl border bg-card text-card-foreground shadow-2xl p-6"
+  };
+  const themeMarkup = html => String(html).replace(/class="([^"]*)"/g, (_, value) => {
+    const tokens = value.split(/\s+/).filter(Boolean);
+    const utilities = tokens.map(token => bloomClasses[token]).filter(Boolean);
+    return 'class="' + value + (utilities.length ? ' ' + utilities.join(' ') : '') + '"';
+  });
   const icon = name => {
     const paths = {
       search:'<circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path>',
@@ -31,7 +107,7 @@
   const baseUrl = "/store/" + encodeURIComponent(cfg.slug);
   const toast = message => {
     let el = $("#bs-toast");
-    if (!el) { el=document.createElement("div");el.id="bs-toast";el.className="bs-toast";document.body.appendChild(el); }
+    if (!el) { el=document.createElement("div");el.id="bs-toast";el.className="bs-toast fixed z-50 bottom-6 left-1/2 -translate-x-1/2 rounded-full bg-foreground text-background px-5 py-3 text-sm font-medium shadow-lg transition-all";document.body.appendChild(el); }
     el.textContent=message;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),2300);
   };
   const updateCount = () => { const el=$("#bs-cart-count");if(el)el.textContent=cartCount()>99?"99+":String(cartCount()); };
@@ -109,12 +185,12 @@
         '<section class="bs-catalogue" id="bs-products"><div class="bs-section-head"><div><h2>Our products</h2><p>'+filtered.length+' products available</p></div></div>'+
         '<div class="bs-grid">'+(filtered.length?filtered.map(productCard).join(""):'<div class="bs-empty"><strong>No products found</strong>Try a different search or check back soon.</div>')+'</div></section></div>';
     }
-    app.innerHTML=content;
+    app.innerHTML=themeMarkup(content);
     bind();
   };
   const showQuick = id => {
     const p=data.products.find(x=>x.id===id);if(!p)return;
-    const modal=document.createElement("div");modal.className="bs-overlay";modal.innerHTML='<div class="bs-modal" role="dialog" aria-modal="true"><button type="button" id="bs-modal-close" style="float:right;border:0;background:none;font-size:23px;cursor:pointer" aria-label="Close">×</button><h2>'+safe(p.title)+'</h2><p>'+safe(p.description||"")+'</p><p><strong>'+money(p.price,data.store.currency)+'</strong></p><button class="bs-primary-btn" id="bs-modal-add">Add to cart</button><p><a href="'+baseUrl+'/product/'+encodeURIComponent(p.slug)+'">View full details</a></p></div>';
+    const modal=document.createElement("div");modal.className="bs-overlay fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4";modal.innerHTML=themeMarkup('<div class="bs-modal" role="dialog" aria-modal="true"><button type="button" id="bs-modal-close" style="float:right;border:0;background:none;font-size:23px;cursor:pointer" aria-label="Close">×</button><h2>'+safe(p.title)+'</h2><p>'+safe(p.description||"")+'</p><p><strong>'+money(p.price,data.store.currency)+'</strong></p><button class="bs-primary-btn" id="bs-modal-add">Add to cart</button><p><a href="'+baseUrl+'/product/'+encodeURIComponent(p.slug)+'">View full details</a></p></div>';
     document.body.appendChild(modal);$("#bs-modal-close",modal).onclick=()=>modal.remove();modal.addEventListener("click",e=>{if(e.target===modal)modal.remove()});$("#bs-modal-add",modal).onclick=()=>{add(p);modal.remove()};
   };
   const add = p => {if(!p)return;cart[p.id]=(Number(cart[p.id])||0)+1;saveCart();updateCount();toast("Added to cart");};
@@ -165,7 +241,7 @@
   async function load(){
     const response=await fetch("/api/storefront/public?slug="+encodeURIComponent(cfg.slug)),result=await response.json();
     if(!response.ok||!result.ok)throw new Error(result.msg||"Store unavailable");
-    data=result;const footerRoot=$("#bs-footer-root");if(footerRoot)footerRoot.innerHTML=footer();document.title=(cfg.product?((data.products.find(p=>p.slug===cfg.product)||{}).title+" · "):"")+storeName();
+    data=result;const footerRoot=$("#bs-footer-root");if(footerRoot)footerRoot.innerHTML=themeMarkup(footer());document.title=(cfg.product?((data.products.find(p=>p.slug===cfg.product)||{}).title+" · "):"")+storeName();
     document.body.classList.add("bloom-store");
     render();window.addEventListener("hashchange",onHash);
   }
