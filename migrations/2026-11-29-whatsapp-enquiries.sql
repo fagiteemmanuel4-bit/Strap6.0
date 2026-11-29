@@ -18,6 +18,7 @@ CREATE INDEX IF NOT EXISTS store_enquiries_store_created_idx ON public.store_enq
 CREATE INDEX IF NOT EXISTS store_enquiries_store_status_idx ON public.store_enquiries(store_id,status,created_at DESC);
 CREATE INDEX IF NOT EXISTS store_enquiries_customer_phone_idx ON public.store_enquiries(store_id,customer_phone);
 ALTER TABLE public.store_enquiries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.store_enquiries FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS store_enquiries_public_insert ON public.store_enquiries;
 CREATE POLICY store_enquiries_public_insert ON public.store_enquiries FOR INSERT TO public WITH CHECK (
  EXISTS(SELECT 1 FROM public.stores s WHERE s.id=store_id AND s.status='published')
