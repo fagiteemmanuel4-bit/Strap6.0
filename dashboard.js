@@ -71,26 +71,27 @@
     }, LOAD_MIN / LOAD_MSGS.length);
   }
   function startEnquiryWatch() {
-    let previous = null, busy = false;
+    let known = null, busy = false;
     const refresh = async () => {
       if (busy || document.hidden) return; busy = true;
       try {
         const response = await fetch('/api/storefront/enquiries', { credentials: 'same-origin' });
         const data = await response.json();
         if (!response.ok || !data.ok) return;
-        const count = (data.enquiries || []).filter(x => x.status === 'New').length;
+        const rows = data.enquiries || [], count = rows.filter(x => x.status === 'New').length;
         const badge = document.getElementById('enquiry-nav-count'), card = document.getElementById('enquiry-dashboard-count');
         if (badge) { badge.textContent = count > 99 ? '99+' : String(count); badge.hidden = !count; }
         if (card) card.textContent = String(count);
-        if (previous !== null && count > previous) {
-          toast('You have a new enquiry.');
+        const fresh = known === null ? [] : rows.filter(x => x.status === 'New' && !known.has(x.id));
+        known = new Set(rows.map(x => x.id));
+        if (fresh.length) {
           let prefs = {}; try { prefs = JSON.parse(localStorage.getItem('strap.v1') || '{}').prefs || {}; } catch (_) {}
+          if (prefs.orderAlerts !== false) toast('You have a new enquiry.');
           if (prefs.vibrate !== false && navigator.vibrate) navigator.vibrate(120);
           if (prefs.sound !== false && window.AudioContext) {
             try { const C = window.AudioContext || window.webkitAudioContext, c = new C(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 660; g.gain.value = 0.045; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.12); o.onended = () => c.close(); } catch (_) {}
           }
         }
-        previous = count;
       } catch (_) {} finally { busy = false; }
     };
     refresh(); setInterval(refresh, 30000); document.addEventListener('visibilitychange', refresh);
