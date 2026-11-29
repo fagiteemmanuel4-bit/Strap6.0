@@ -79,7 +79,7 @@
   const themeMarkup = html => String(html)
     .replace(/class="([^"]*)"/g, (_, value) => {
       const tokens = value.split(/\s+/).filter(Boolean);
-      const utilities = tokens.map(token => bloomClasses[token]).filter(Boolean);
+      const utilities = tokens.filter(token => !(token === 'bs-panel' && tokens.includes('bs-summary'))).map(token => bloomClasses[token]).filter(Boolean);
       return 'class="' + value + (utilities.length ? ' ' + utilities.join(' ') : '') + '"';
     })
     .replace(/<input(?![^>]*\bclass=)([^>]*)>/gi, (tag, attrs) => /type="(file|radio|checkbox|hidden)"/i.test(attrs) ? tag : '<input class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" ' + attrs + '>')
@@ -87,7 +87,9 @@
     .replace(/<select(?![^>]*\bclass=)([^>]*)>/gi, '<select class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" $1>')
     .replace(/<button(?![^>]*\bclass=)([^>]*)>/gi, '<button class="inline-flex items-center justify-center gap-2 rounded-sm text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50" $1>')
     .replace(/<h2(?![^>]*\bclass=)/gi, '<h2 class="text-xl font-semibold text-foreground mb-3"')
-    .replace(/<h3(?![^>]*\bclass=)/gi, '<h3 class="text-lg font-semibold text-foreground mb-3"');
+    .replace(/<h3(?![^>]*\bclass=)/gi, '<h3 class="text-lg font-semibold text-foreground mb-3"')
+    .replace(/<ul>/gi, '<ul class="space-y-3 list-none p-0 m-0">')
+    .replace(/(<nav\b[^>]*>)([\s\S]*?)(<\/nav>)/gi, (all, open, content, close) => open + content.replace(/<a(?![^>]*\bclass=)/gi, '<a class="relative py-2 px-4 rounded-lg text-sm font-medium transition-all duration-200 text-gray-700 hover:bg-gray-100 hover:text-gray-900"') + close);
   const icon = name => {
     const paths = {
       search:'<circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path>',
