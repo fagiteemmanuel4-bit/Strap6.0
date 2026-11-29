@@ -955,7 +955,7 @@ function emailJsReady() {
 }
 function receiptPdfBase64(data={}) {
   const clean=v=>String(v==null?'—':v).normalize('NFKD').replace(/[^\x20-\x7E]/g,'').slice(0,110);
-  const escPdf=v=>clean(v).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+  const escPdf=v=>clean(v).replace(/\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
   const lines=[
     ['STRAP',22],['PAYMENT RECEIPT',13],['',10],
     ['Receipt number: '+clean(data.receipt_no),11],
@@ -1314,7 +1314,7 @@ H['storefront/products'] = async (req,res,user) => {
       let slug=prior?prior.slug:(storeSlugify(p.title||p.name||p.id)||'product');
       if(!prior) { const base=slug.slice(0,40); slug=base; let suffix=2; while(usedSlugs.has(slug)) slug=base+'-'+(suffix++); usedSlugs.add(slug); }
       await q('insert into store_products(store_id,source_product_id,source_branch_id,slug,title,description,price,sku,category,image_url,product_snapshot) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb) on conflict(store_id,source_product_id,source_branch_id) do update set title=excluded.title,description=excluded.description,price=excluded.price,sku=excluded.sku,category=excluded.category,image_url=excluded.image_url,product_snapshot=excluded.product_snapshot,updated_at=now()',
-        [store.id,String(p.id).slice(0,120),branch,slug,title,String(p.description||p.details||'').slice(0,4000),Math.max(0,Number(p.price)||0),String(p.sku||'').slice(0,100),String(p.category||'').slice(0,100),String([p.image,p.imageUrl,...(Array.isArray(p.files)?p.files.map(file=>file&&file.url):[])].find(value=>typeof value==='string'&&(/^(https?:\\/\\/)/i.test(value)||/^\\/api\\/media\\?id=[A-Za-z0-9_-]+$/i.test(value)))||'').slice(0,1000),JSON.stringify({tracked:!!p.tracked,qty:Number(p.qty)||0,status:p.status||'active'})]);
+        [store.id,String(p.id).slice(0,120),branch,slug,title,String(p.description||p.details||'').slice(0,4000),Math.max(0,Number(p.price)||0),String(p.sku||'').slice(0,100),String(p.category||'').slice(0,100),String([p.image,p.imageUrl,...(Array.isArray(p.files)?p.files.map(file=>file&&file.url):[])].find(value=>typeof value==='string'&&(/^(https?:\/\/)/i.test(value)||/^\/api\/media\\?id=[A-Za-z0-9_-]+$/i.test(value)))||'').slice(0,1000),JSON.stringify({tracked:!!p.tracked,qty:Number(p.qty)||0,status:p.status||'active'})]);
       synced++;
     }
   }
