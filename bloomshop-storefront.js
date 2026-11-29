@@ -190,7 +190,7 @@
   };
   const showQuick = id => {
     const p=data.products.find(x=>x.id===id);if(!p)return;
-    const modal=document.createElement("div");modal.className="bs-overlay fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4";modal.innerHTML=themeMarkup('<div class="bs-modal" role="dialog" aria-modal="true"><button type="button" id="bs-modal-close" style="float:right;border:0;background:none;font-size:23px;cursor:pointer" aria-label="Close">×</button><h2>'+safe(p.title)+'</h2><p>'+safe(p.description||"")+'</p><p><strong>'+money(p.price,data.store.currency)+'</strong></p><button class="bs-primary-btn" id="bs-modal-add">Add to cart</button><p><a href="'+baseUrl+'/product/'+encodeURIComponent(p.slug)+'">View full details</a></p></div>';
+    const modal=document.createElement("div");modal.className="bs-overlay fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4";modal.innerHTML=themeMarkup('<div class="bs-modal" role="dialog" aria-modal="true"><button type="button" id="bs-modal-close" style="float:right;border:0;background:none;font-size:23px;cursor:pointer" aria-label="Close">×</button><h2>'+safe(p.title)+'</h2><p>'+safe(p.description||"")+'</p><p><strong>'+money(p.price,data.store.currency)+'</strong></p><button class="bs-primary-btn" id="bs-modal-add">Add to cart</button><p><a href="'+baseUrl+'/product/'+encodeURIComponent(p.slug)+'">View full details</a></p></div>');
     document.body.appendChild(modal);$("#bs-modal-close",modal).onclick=()=>modal.remove();modal.addEventListener("click",e=>{if(e.target===modal)modal.remove()});$("#bs-modal-add",modal).onclick=()=>{add(p);modal.remove()};
   };
   const add = p => {if(!p)return;cart[p.id]=(Number(cart[p.id])||0)+1;saveCart();updateCount();toast("Added to cart");};
