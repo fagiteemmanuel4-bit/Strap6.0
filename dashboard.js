@@ -171,7 +171,7 @@
     products:['products','Products','tag'],
     inventory:['inventory','Inventory','box'],
     transfers:['transfers','Transfers','transfer'],
-    orders:['orders','Orders','inbox'],
+    orders:['orders','Enquiries','inbox'],
     customers:['customers','Customers','users']
   };
   const MENU = !STAFF ? BASE_MENU
