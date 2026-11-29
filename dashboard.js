@@ -127,11 +127,11 @@
     retry.hidden = false;
   }
 
-  const TAB_ICONS = ['home', 'inbox', 'tag', 'menu'], TAB_NAMES = ['Home', 'Orders', 'Products', 'Menu'];
+  const TAB_ICONS = ['home', 'inbox', 'tag', 'menu'], TAB_NAMES = ['Home', 'Enquiries', 'Products', 'Menu'];
   const U = StrapUI, uic = U.ic;
   // sidebar structure: [id, label, icon, extra]
   const BASE_MENU = [
-    ['home', 'Home', 'home'], ['orders', 'Orders', 'inbox'],
+    ['home', 'Home', 'home'], ['orders', 'Enquiries', 'inbox'],
     ['products', 'Products', 'tag', [['products', 'All products'], ['collections', 'Collections'], ['inventory', 'Inventory'], ['purchase', 'Purchase orders'], ['transfers', 'Transfers'], ['gift', 'Gift cards']]],
     ['customers', 'Customers', 'users'], ['staff', 'Staff', 'users', 'soon'], ['growth', 'Growth', 'growth'], ['activity', 'Activity log', 'clock', 'soon'], ['devices', 'Devices & printers', 'phone', 'soon'],
     ['@', 'Sales channels'], ['online', 'Online store', 'store'], ['mcp', 'MCP', 'plug'],
