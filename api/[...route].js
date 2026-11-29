@@ -1421,7 +1421,7 @@ H['media'] = async (req, res, user, staff) => {
     if (!id) {
       const ownerId = staff && staff.role === 'Stock keeper' ? staff.owner_id : user && user.id;
       if (!ownerId) return [403, { ok: false, msg: 'Sign in to view your media library.' }];
-      const media = await q("select id::text as id,name,mime,coalesce(to_jsonb(m)->>'created_at','') as created_at from media m where user_id=$1 and mime like 'image/%' order by (to_jsonb(m)->>'created_at') desc nulls last limit 100", [ownerId]);
+      const media = await q("select id::text as id,name,mime,coalesce(to_jsonb(m)->>'created_at','') as created_at from media m where user_id=$1 and mime like 'image/%' and coalesce(to_jsonb(m)->>'visibility','public')='public' order by (to_jsonb(m)->>'created_at') desc nulls last limit 100", [ownerId]);
       return [200, { ok: true, media: media.map(item => ({ ...item, url: '/api/media?id=' + item.id })) }];
     }
     const r = (await q("select mime,data,user_id,coalesce(to_jsonb(m)->>'visibility','public') as visibility from media m where id=$1", [id]).catch(() => []))[0];
