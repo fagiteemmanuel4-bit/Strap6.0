@@ -89,7 +89,8 @@
     .replace(/<h2(?![^>]*\bclass=)/gi, '<h2 class="text-xl font-semibold text-foreground mb-3"')
     .replace(/<h3(?![^>]*\bclass=)/gi, '<h3 class="text-lg font-semibold text-foreground mb-3"')
     .replace(/<ul>/gi, '<ul class="space-y-3 list-none p-0 m-0">')
-    .replace(/(<nav\b[^>]*>)([\s\S]*?)(<\/nav>)/gi, (all, open, content, close) => open + content.replace(/<a(?![^>]*\bclass=)/gi, '<a class="relative py-2 px-4 rounded-lg text-sm font-medium transition-all duration-200 text-gray-700 hover:bg-gray-100 hover:text-gray-900"') + close);
+    .replace(/(<nav\b[^>]*>)([\s\S]*?)(<\/nav>)/gi, (all, open, content, close) => open + content.replace(/<a(?![^>]*\bclass=)/gi, '<a class="relative py-2 px-4 rounded-lg text-sm font-medium transition-all duration-200 text-gray-700 hover:bg-gray-100 hover:text-gray-900"') + close)
+    .replace(/<a(?![^>]*\bclass=)/gi, '<a class="text-muted-foreground hover:text-foreground transition-colors"');
   const icon = name => {
     const paths = {
       search:'<circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path>',
@@ -190,7 +191,7 @@
       const s=settings();
       const filtered=data.products.filter(p=>(String(p.title||"")+" "+String(p.description||"")+" "+String(p.category||"")).toLowerCase().includes(searchText.toLowerCase()));
       content='<div class="bs-shell"><section class="bs-intro"><span class="bs-eyebrow">Welcome to '+safe(storeName())+'</span><h1 class="text-primary leading-tight text-4xl font-semibold tracking-tight text-balance lg:leading-[1.1] xl:text-5xl xl:tracking-tight">Discover the collection</h1><p class="text-foreground text-base max-w-3xl mx-auto text-balance sm:text-lg">'+safe(s.description||"Explore our latest products and place your order directly with us.")+'</p></section>'+
-        (validUrl(s.bannerUrl)?'<div class="bs-banner"><img src="'+safe(validUrl(s.bannerUrl))+'" alt="'+safe(storeName())+'"></div>':'')+
+        (validUrl(s.bannerUrl)?'<div class="bs-banner"><img class="w-full h-auto max-h-72 object-cover" src="'+safe(validUrl(s.bannerUrl))+'" alt="'+safe(storeName())+'"></div>':'')+
         '<section class="bs-catalogue" id="bs-products"><div class="bs-section-head"><div><h2 class="text-xl font-semibold text-foreground">Our products</h2><p class="text-sm text-muted-foreground">'+filtered.length+' products available</p></div></div>'+
         '<div class="bs-grid">'+(filtered.length?filtered.map(productCard).join(""):'<div class="bs-empty"><strong>No products found</strong>Try a different search or check back soon.</div>')+'</div></section></div>';
     }
