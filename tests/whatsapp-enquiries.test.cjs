@@ -60,7 +60,7 @@ test('shop settings retain product sync and expose WhatsApp profile controls', (
 test('shop layout has one, two, three and four-column responsive ranges', () => {
   const css = read('whatsapp-shop.css');
   assert.match(css, /grid-template-columns:1fr/);
-  assert.match(css, /@media\(min-width:520px\).*repeat\(2,/);
+  assert.match(css, /@media\(min-width:375px\).*repeat\(2,/);
   assert.match(css, /@media\(min-width:900px\).*repeat\(3,/);
   assert.match(css, /@media\(min-width:1200px\).*repeat\(4,/);
   assert.match(css, /min-height:48px/);
