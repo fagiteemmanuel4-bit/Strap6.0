@@ -1,5 +1,8 @@
 -- Additive WhatsApp enquiry workflow. Existing storefront tables and records are intentionally retained.
 CREATE SEQUENCE IF NOT EXISTS public.store_enquiries_reference_seq;
+DO $ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='strap_enquiry') THEN CREATE ROLE strap_enquiry NOLOGIN NOBYPASSRLS; END IF; END $;
+ALTER ROLE strap_enquiry NOLOGIN NOBYPASSRLS;
+GRANT strap_enquiry TO neondb_owner;
 CREATE TABLE IF NOT EXISTS public.store_enquiries (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  reference_code text NOT NULL UNIQUE DEFAULT ('ENQ-'||nextval('public.store_enquiries_reference_seq')::text),
@@ -19,17 +22,21 @@ CREATE INDEX IF NOT EXISTS store_enquiries_store_status_idx ON public.store_enqu
 CREATE INDEX IF NOT EXISTS store_enquiries_customer_phone_idx ON public.store_enquiries(store_id,customer_phone);
 ALTER TABLE public.store_enquiries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.store_enquiries FORCE ROW LEVEL SECURITY;
+GRANT USAGE ON SCHEMA public TO strap_enquiry;
+GRANT SELECT ON public.stores, public.store_products TO strap_enquiry;
+GRANT SELECT, INSERT, UPDATE ON public.store_enquiries TO strap_enquiry;
+GRANT USAGE, SELECT ON SEQUENCE public.store_enquiries_reference_seq TO strap_enquiry;
 DROP POLICY IF EXISTS store_enquiries_public_insert ON public.store_enquiries;
-CREATE POLICY store_enquiries_public_insert ON public.store_enquiries FOR INSERT TO public WITH CHECK (
+CREATE POLICY store_enquiries_public_insert ON public.store_enquiries FOR INSERT TO strap_enquiry WITH CHECK (
  EXISTS(SELECT 1 FROM public.stores s WHERE s.id=store_id AND s.status='published')
  AND EXISTS(SELECT 1 FROM public.store_products p WHERE p.id=product_id AND p.store_id=store_id AND p.visible=true)
 );
 DROP POLICY IF EXISTS store_enquiries_merchant_read ON public.store_enquiries;
-CREATE POLICY store_enquiries_merchant_read ON public.store_enquiries FOR SELECT TO public USING (
+CREATE POLICY store_enquiries_merchant_read ON public.store_enquiries FOR SELECT TO strap_enquiry USING (
  EXISTS(SELECT 1 FROM public.stores s WHERE s.id=store_id AND s.owner_id=current_setting('app.user_id',true))
 );
 DROP POLICY IF EXISTS store_enquiries_merchant_update ON public.store_enquiries;
-CREATE POLICY store_enquiries_merchant_update ON public.store_enquiries FOR UPDATE TO public USING (
+CREATE POLICY store_enquiries_merchant_update ON public.store_enquiries FOR UPDATE TO strap_enquiry USING (
  EXISTS(SELECT 1 FROM public.stores s WHERE s.id=store_id AND s.owner_id=current_setting('app.user_id',true))
 ) WITH CHECK (
  EXISTS(SELECT 1 FROM public.stores s WHERE s.id=store_id AND s.owner_id=current_setting('app.user_id',true))
