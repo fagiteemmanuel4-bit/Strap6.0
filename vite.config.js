@@ -29,7 +29,7 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     rollupOptions: {
-      output: { assetFileNames: assetInfo => assetInfo.name === 'bloomshop-theme-entry.css' ? 'assets/bloomshop-theme-entry.css' : 'assets/[name]-[hash][extname]' },
+      output: { assetFileNames: assetInfo => /(?:bloomshopTheme|bloomshop-theme-entry)/i.test(assetInfo.name || '') ? 'assets/bloomshop-theme-entry.css' : 'assets/[name]-[hash][extname]' },
       input: {
         home: resolve(root, 'index.html'),
         dashboard: resolve(root, 'dashboard.html'),
