@@ -86,10 +86,12 @@
         known = new Set(rows.map(x => x.id));
         if (fresh.length) {
           let prefs = {}; try { prefs = JSON.parse(localStorage.getItem('strap.v1') || '{}').prefs || {}; } catch (_) {}
-          if (prefs.orderAlerts !== false) toast('You have a new enquiry.');
-          if (prefs.vibrate !== false && navigator.vibrate) navigator.vibrate(120);
-          if (prefs.sound !== false && window.AudioContext) {
-            try { const C = window.AudioContext || window.webkitAudioContext, c = new C(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 660; g.gain.value = 0.045; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.12); o.onended = () => c.close(); } catch (_) {}
+          if (prefs.orderAlerts !== false) {
+            toast('You have a new enquiry.');
+            if (prefs.vibrate !== false && navigator.vibrate) navigator.vibrate(120);
+            if (prefs.sound !== false && window.AudioContext) {
+              try { const C = window.AudioContext || window.webkitAudioContext, c = new C(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 660; g.gain.value = 0.045; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.12); o.onended = () => c.close(); } catch (_) {}
+            }
           }
         }
       } catch (_) {} finally { busy = false; }
