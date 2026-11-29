@@ -10,12 +10,8 @@
       "destination": "/api/storefront/robots"
     },
     {
-      "source": "/store/:slug/product/:productSlug",
-      "destination": "/api/storefront/page?slug=:slug&product=:productSlug"
-    },
-    {
-      "source": "/store/:slug",
-      "destination": "/api/storefront/page?slug=:slug"
+      "source": "/s/:slug",
+      "destination": "/api/health?__strap_route=storefront/page&slug=:slug"
     },
     {
       "source": "/.well-known/oauth-protected-resource/api/mcp",
