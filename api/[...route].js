@@ -38,8 +38,8 @@ const clearStaffCookie = res => res.setHeader('Set-Cookie', [
   'strap_auth=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0'
 ]);
 const staffAccess = role => ({
-  'Cashier': { defaultRoute: 'new-sale', allowedRoutes: ['new-sale','sales-today','sales-history'] },
-  'Stock keeper': { defaultRoute: 'products', allowedRoutes: ['products','inventory','transfers'] }
+  'Cashier': { defaultRoute: 'new-sale', allowedRoutes: ['new-sale','sales-today','sales-history','orders'] },
+  'Stock keeper': { defaultRoute: 'products', allowedRoutes: ['products','inventory','transfers','orders'] }
 }[role] || { defaultRoute: '', allowedRoutes: [] });
 function staffLookupKeys(req,email) {
   const forwarded=String(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||'').split(',')[0].trim();
@@ -1332,79 +1332,15 @@ H['storefront/public'] = async req => {
   const products=(await q('select id,slug,title,description,price,sku,category,image_url,featured,product_snapshot from store_products where store_id=$1 and visible=true order by featured desc,sort_order,title',[store.id])).map(p=>({id:p.id,slug:p.slug,title:p.title,description:p.description,price:p.price,sku:p.sku,category:p.category,image_url:p.image_url,featured:p.featured,stock_tracked:!!(p.product_snapshot||{}).tracked,stock_qty:Number((p.product_snapshot||{}).qty)||0}));
   return [200,{ok:true,store:{id:store.id,slug:store.slug,name:store.name,currency:store.currency,settings:storeSettings(store.settings)},products}];
 };
-H['storefront/orders'] = async (req,res,user) => {
-  if(!user) return [401,{ok:false,msg:'Sign in to view orders.'}];
-  const store=await storeOwner(user.id); if(!store) return [404,{ok:false,msg:'Set up your storefront first.'}];
-  const rows=await q('select id,order_number,payment_method,payment_status,fulfillment_status,buyer_name,buyer_email,buyer_phone,delivery_address,delivery_city,delivery_region,delivery_note,currency,subtotal,delivery_fee,total,proof_media_id,sender_name,transfer_reference,payment_note,seller_note,rejection_reason,items_snapshot,created_at,updated_at from store_orders where store_id=$1 order by created_at desc limit 250',[store.id]);
-  return [200,{ok:true,orders:rows.map(o=>({...o,proof_url:o.proof_media_id?'/api/media?id='+o.proof_media_id:null}))}];
-};
-H['storefront/order/update'] = async (req,res,user) => {
-  if(!user) return [401,{ok:false}];
-  const store=await storeOwner(user.id), b=req.body||{}; if(!store) return [404,{ok:false}];
-  const action=String(b.action||''); let payment=null, fulfillment=null, reason=String(b.reason||'').trim().slice(0,500);
-  if(action==='verify') { payment='verified'; fulfillment='confirmed'; }
-  else if(action==='reject'||action==='request_reupload') payment='rejected';
-  else if(action==='confirm') fulfillment='confirmed';
-  else {
-    if(['pending','verified','rejected','not_required'].includes(b.payment_status)) payment=b.payment_status;
-    if(['pending','confirmed','processing','shipped','delivered','cancelled'].includes(b.fulfillment_status)) fulfillment=b.fulfillment_status;
-  }
-  const rows=await q("update store_orders set payment_status=coalesce($3,payment_status),fulfillment_status=coalesce($4,fulfillment_status),seller_note=coalesce($5,seller_note),rejection_reason=case when $6<>'' then $6 when $3='verified' then '' else rejection_reason end,updated_at=now() where id=$1 and store_id=$2 returning id,order_number,payment_status,fulfillment_status,rejection_reason,seller_note",
-    [String(b.id||''),store.id,payment,fulfillment,b.seller_note==null?null:String(b.seller_note).slice(0,1000),reason]);
-  return rows.length?[200,{ok:true,order:rows[0]}]:[404,{ok:false,msg:'Order not found.'}];
-};
-H['storefront/order'] = async (req,res) => {
-  if(req.method!=='POST') return [405,{ok:false}];
-  const b=req.body||{}, store=await storePublic(b.slug); if(!store) return [404,{ok:false,msg:'This store is unavailable.'}];
-  const name=String(b.buyer_name||'').trim().slice(0,120), phone=String(b.buyer_phone||'').trim().slice(0,40), email=lower(b.buyer_email||'').slice(0,160);
-  const address=String(b.delivery_address||'').trim().slice(0,300), method=String(b.payment_method||'');
-  if(name.length<2||phone.length<7||address.length<5||!['bank_transfer','pay_on_delivery'].includes(method)||(email&&!emailRe.test(email))) return [400,{ok:false,msg:'Enter your contact details, delivery address and payment option.'}];
-  const cart=Array.isArray(b.items)?b.items.slice(0,50):[]; if(!cart.length) return [400,{ok:false,msg:'Your cart is empty.'}];
-  const ids=[...new Set(cart.map(x=>String(x&&x.id||'')))];
-  const products=await q('select id,title,slug,price,image_url,product_snapshot from store_products where store_id=$1 and visible=true and id=any($2::uuid[])',[store.id,ids]);
-  if(products.length!==ids.length) return [409,{ok:false,msg:'A product in your cart is unavailable. Refresh and try again.'}];
-  const lines=[]; let subtotal=0;
-  for(const item of cart) {
-    const p=products.find(x=>x.id===item.id), qty=Math.max(1,Math.min(99,Math.floor(Number(item.qty)||1))), snap=p.product_snapshot||{};
-    if(snap.tracked&&Number(snap.qty)<qty) return [409,{ok:false,msg:'Not enough stock for '+p.title+'.'}];
-    const price=Number(p.price)||0, line=Math.round(price*qty*100)/100; subtotal+=line;
-    lines.push({product_id:p.id,title:p.title,slug:p.slug,price,quantity:qty,line_total:line,image_url:p.image_url});
-  }
-  const settings=storeSettings(store.settings), deliveryFee=settings.deliveryFee, total=Math.round((subtotal+deliveryFee)*100)/100;
-  const proof=b.proof&&typeof b.proof==='object'?b.proof:null; let bytes=null,mime='',filename='';
-  if(method==='bank_transfer') {
-    if(proof&&typeof proof.data==='string') {
-      mime=String(proof.type||'').toLowerCase();
-      if(!['image/jpeg','image/png','image/webp','application/pdf'].includes(mime)) return [400,{ok:false,msg:'Upload a JPG, PNG, WebP or PDF receipt.'}];
-      bytes=Buffer.from(proof.data,'base64'); if(!bytes.length||bytes.length>3*1024*1024) return [413,{ok:false,msg:'Payment proof must be smaller than 3 MB.'}];
-      filename=String(proof.name||'Payment proof').slice(0,120);
-    }
-    if(!settings.bankTransfer.bankName||!settings.bankTransfer.accountNumber||!settings.bankTransfer.accountName) return [409,{ok:false,msg:'The seller has not configured bank details yet.'}];
-    if(!bytes&&!String(b.sender_name||'').trim()&&!String(b.transfer_reference||'').trim()) return [400,{ok:false,msg:'Upload your receipt or enter sender name or transfer reference.'}];
-  } else if(proof&&proof.data) return [400,{ok:false,msg:'Pay on Delivery does not require payment proof.'}];
-  const wait=await actionBlocked(req,email||phone,'store-order'); if(wait) return [429,{ok:false,msg:'Please wait before placing another order.'}];
-  const client=await pool.connect();
-  try {
-    await client.query('BEGIN'); let mediaId=null;
-    if(bytes) mediaId=(await client.query("insert into media(user_id,name,mime,data,visibility) values($1,$2,$3,$4,'private') returning id",[store.owner_id,filename,mime,bytes])).rows[0].id;
-    const order=(await client.query("insert into store_orders(store_id,payment_method,payment_status,fulfillment_status,buyer_name,buyer_email,buyer_phone,delivery_address,delivery_city,delivery_region,delivery_note,currency,subtotal,delivery_fee,total,proof_media_id,sender_name,transfer_reference,payment_note,items_snapshot) values($1,$2,$3,'pending',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::jsonb) returning id,order_number,payment_status,fulfillment_status,created_at",
-      [store.id,method,method==='pay_on_delivery'?'not_required':'pending',name,email,phone,address,String(b.delivery_city||'').slice(0,100),String(b.delivery_region||'').slice(0,100),String(b.delivery_note||'').slice(0,500),store.currency,subtotal,deliveryFee,total,mediaId,String(b.sender_name||'').trim().slice(0,120),String(b.transfer_reference||'').trim().slice(0,120),String(b.payment_note||'').trim().slice(0,500),JSON.stringify(lines)])).rows[0];
-    await client.query("insert into store_analytics_events(store_id,event_type) values($1,'order_placed')",[store.id]); await client.query('COMMIT');
-    await recordAction(req,email||phone,'store-order').catch(()=>{});
-    return [201,{ok:true,order:{...order,total,currency:store.currency},message:'Your order has been sent to the seller.'}];
-  } catch(e) { await client.query('ROLLBACK').catch(()=>{}); throw e; } finally { client.release(); }
-};
-
-
 H['storefront/enquiries'] = async (req,res,user,staff) => {
-  if(!user) return [401,{ok:false,msg:'Sign in to view enquiries.'}];
-  const store=await storeOwner(user.id); if(!store) return [404,{ok:false,msg:'Set up your shop first.'}];
+  const ownerId=user?user.id:staff&&staff.owner_id; if(!ownerId) return [401,{ok:false,msg:'Sign in to view enquiries.'}];
+  const store=await storeOwner(ownerId); if(!store) return [404,{ok:false,msg:'Set up your shop first.'}];
   const rows=await q("select id,reference_code,product_id,product_name,product_price,quantity,customer_name,customer_phone,note,status,source,created_at,updated_at,merchant_note from store_enquiries where store_id=$1 order by created_at desc limit 500",[store.id]);
   return [200,{ok:true,enquiries:rows}];
 };
 H['storefront/enquiry/update'] = async (req,res,user,staff) => {
-  if(!user) return [401,{ok:false,msg:'Sign in to update enquiries.'}];
-  const store=await storeOwner(user.id); if(!store) return [404,{ok:false}];
+  const ownerId=user?user.id:staff&&staff.owner_id; if(!ownerId) return [401,{ok:false,msg:'Sign in to update enquiries.'}];
+  const store=await storeOwner(ownerId); if(!store) return [404,{ok:false}];
   const b=req.body||{}, status=['New','Contacted','Completed','Cancelled'].includes(b.status)?b.status:null;
   const note=b.merchant_note==null?null:String(b.merchant_note).slice(0,1000);
   const rows=await q("update store_enquiries set status=coalesce($3,status),merchant_note=coalesce($4,merchant_note),updated_at=now() where id=$1 and store_id=$2 returning id,reference_code,status,merchant_note,updated_at",[String(b.id||''),store.id,status,note]);
