@@ -1439,8 +1439,6 @@ H['storefront/sitemap'] = async (req,res) => {
   for(const store of rows) {
     const base=origin(req)+'/s/'+encodeURIComponent(store.slug);
     urls+='<url><loc>'+xmlEsc(base)+'</loc><lastmod>'+new Date(store.updated_at).toISOString()+'</lastmod></url>';
-    const products=await q("select slug,updated_at from store_products where store_id=(select id from stores where slug=$1) and visible=true",[store.slug]);
-    for(const p of products) urls+='<url><loc>'+xmlEsc(base+'/product/'+encodeURIComponent(p.slug))+'</loc><lastmod>'+new Date(p.updated_at).toISOString()+'</lastmod></url>';
   }
   res.statusCode=200;res.setHeader('Content-Type','application/xml; charset=utf-8');res.setHeader('Cache-Control','public, max-age=300');res.end('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+urls+'</urlset>');return null;
 };
