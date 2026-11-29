@@ -1291,7 +1291,7 @@ H['storefront'] = async (req,res,user) => {
   const b=req.body||{}, name=String(b.name||current&&current.name||'').trim().slice(0,100);
   const slug=storeSlugify(b.slug||current&&current.slug||name), currency=String(b.currency||current&&current.currency||'NGN').toUpperCase();
   if(name.length<2||slug.length<3||storeReserved.has(slug)||!/^[A-Z]{3}$/.test(currency)) return [400,{ok:false,msg:'Enter a valid store name, address and currency.'}];
-  const settings=storeSettings(b.settings||current&&current.settings||{}); if(settings.whatsappNumber&&!/^\\+[1-9]\\d{7,14}$/.test(settings.whatsappNumber)) return [400,{ok:false,msg:'Enter WhatsApp in international format, e.g. +2348012345678.'}]; const status=b.status==='published'?'published':b.status==='paused'?'paused':(current&&current.status==='published'?'published':'draft');
+  const settings=storeSettings(b.settings||current&&current.settings||{}); if(settings.whatsappNumber&&(settings.whatsappNumber[0]!=='+'||settings.whatsappNumber.slice(1).length<8||settings.whatsappNumber.slice(1).length>14||settings.whatsappNumber.slice(1).replace(/[0-9]/g,'').length)) return [400,{ok:false,msg:'Enter WhatsApp in international format, e.g. +2348012345678.'}]; const status=b.status==='published'?'published':b.status==='paused'?'paused':(current&&current.status==='published'?'published':'draft');
   try {
     const row=(await q("insert into stores(owner_id,slug,name,status,currency,settings) values($1,$2,$3,$4,$5,$6::jsonb) on conflict(owner_id) do update set slug=excluded.slug,name=excluded.name,status=excluded.status,currency=excluded.currency,settings=excluded.settings,updated_at=now() returning *",
       [user.id,slug,name,status,currency,JSON.stringify(settings)]))[0];
