@@ -28,8 +28,8 @@ GRANT SELECT, INSERT, UPDATE ON public.store_enquiries TO strap_enquiry;
 GRANT USAGE, SELECT ON SEQUENCE public.store_enquiries_reference_seq TO strap_enquiry;
 DROP POLICY IF EXISTS store_enquiries_public_insert ON public.store_enquiries;
 CREATE POLICY store_enquiries_public_insert ON public.store_enquiries FOR INSERT TO strap_enquiry WITH CHECK (
- EXISTS(SELECT 1 FROM public.stores s WHERE s.id=store_id AND s.status='published')
- AND EXISTS(SELECT 1 FROM public.store_products p WHERE p.id=product_id AND p.store_id=store_id AND p.visible=true)
+ EXISTS(SELECT 1 FROM public.stores s WHERE s.id=store_enquiries.store_id AND s.status='published')
+ AND EXISTS(SELECT 1 FROM public.store_products p WHERE p.id=store_enquiries.product_id AND p.store_id=store_enquiries.store_id AND p.visible=true)
 );
 DROP POLICY IF EXISTS store_enquiries_merchant_read ON public.store_enquiries;
 CREATE POLICY store_enquiries_merchant_read ON public.store_enquiries FOR SELECT TO strap_enquiry USING (
