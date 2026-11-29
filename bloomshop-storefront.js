@@ -48,7 +48,7 @@
     "bs-cart-head":"flex items-center justify-between gap-4 mb-8",
     "bs-text-link":"text-sm font-medium text-primary hover:underline underline-offset-4",
     "bs-cart-layout":"grid lg:grid-cols-3 gap-8 items-start",
-    "bs-panel":"rounded-xl border bg-card text-card-foreground shadow p-6",
+    "bs-panel":"rounded-xl border bg-card text-card-foreground shadow p-6 lg:col-span-2",
     "bs-cart-row":"flex items-start gap-4 py-4 border-b border-border",
     "bs-cart-image-placeholder":"w-24 h-24 rounded-lg bg-muted flex items-center justify-center text-muted-foreground text-xs shrink-0",
     "bs-cart-item-name":"font-semibold text-foreground",
@@ -56,7 +56,7 @@
     "bs-qty":"inline-flex items-center border border-border rounded-lg overflow-hidden mt-3",
     "bs-remove":"text-sm text-muted-foreground hover:text-destructive underline underline-offset-4",
     "bs-line-total":"text-right text-base font-semibold text-foreground ml-auto",
-    "bs-summary":"sticky top-4",
+    "bs-summary":"sticky top-4 lg:col-span-1",
     "bs-summary-line":"flex justify-between gap-3 text-sm py-2 text-muted-foreground",
     "bs-summary-total":"flex justify-between border-t border-border pt-4 mt-3 text-lg font-semibold text-foreground",
     "bs-checkout-form":"space-y-5 pt-6 mt-6 border-t border-border",
@@ -76,11 +76,18 @@
     "bs-overlay":"fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4",
     "bs-modal":"w-full max-w-lg max-h-[90vh] overflow-auto rounded-xl border bg-card text-card-foreground shadow-2xl p-6"
   };
-  const themeMarkup = html => String(html).replace(/class="([^"]*)"/g, (_, value) => {
-    const tokens = value.split(/\s+/).filter(Boolean);
-    const utilities = tokens.map(token => bloomClasses[token]).filter(Boolean);
-    return 'class="' + value + (utilities.length ? ' ' + utilities.join(' ') : '') + '"';
-  });
+  const themeMarkup = html => String(html)
+    .replace(/class="([^"]*)"/g, (_, value) => {
+      const tokens = value.split(/\s+/).filter(Boolean);
+      const utilities = tokens.map(token => bloomClasses[token]).filter(Boolean);
+      return 'class="' + value + (utilities.length ? ' ' + utilities.join(' ') : '') + '"';
+    })
+    .replace(/<input(?![^>]*\bclass=)([^>]*)>/gi, (tag, attrs) => /type="(file|radio|checkbox|hidden)"/i.test(attrs) ? tag : '<input class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" ' + attrs + '>')
+    .replace(/<textarea(?![^>]*\bclass=)([^>]*)>/gi, '<textarea class="min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" $1>')
+    .replace(/<select(?![^>]*\bclass=)([^>]*)>/gi, '<select class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" $1>')
+    .replace(/<button(?![^>]*\bclass=)([^>]*)>/gi, '<button class="inline-flex items-center justify-center gap-2 rounded-sm text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50" $1>')
+    .replace(/<h2(?![^>]*\bclass=)/gi, '<h2 class="text-xl font-semibold text-foreground mb-3"')
+    .replace(/<h3(?![^>]*\bclass=)/gi, '<h3 class="text-lg font-semibold text-foreground mb-3"');
   const icon = name => {
     const paths = {
       search:'<circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path>',
@@ -157,9 +164,9 @@
   const cartPage = () => {
     const rows=cartRows(), fee=Number(settings().deliveryFee)||0, sub=total(), sum=sub+fee;
     const items=rows.map(x=>'<div class="bs-cart-row">'+(validUrl(x.product.image_url)?'<img src="'+safe(validUrl(x.product.image_url))+'" alt="'+safe(x.product.title)+'">':'<div class="bs-cart-image-placeholder">No image</div>')+'<div><p class="bs-cart-item-name">'+safe(x.product.title)+'</p><div class="bs-cart-item-price">'+money(x.product.price,data.store.currency)+' each</div><div class="bs-qty"><button data-qty="'+safe(x.product.id)+'" data-delta="-1" aria-label="Decrease quantity">−</button><span>'+x.qty+'</span><button data-qty="'+safe(x.product.id)+'" data-delta="1" aria-label="Increase quantity">+</button></div></div><div class="bs-line-total">'+money(x.product.price*x.qty,data.store.currency)+'<br><button class="bs-remove" data-remove="'+safe(x.product.id)+'">Remove</button></div></div>').join("");
-    return '<div class="bs-shell bs-cart-page"><div class="bs-cart-head"><div><h1>Shopping Cart</h1><p>'+cartCount()+' '+(cartCount()===1?'item':'items')+' in your cart</p></div><a class="bs-text-link" href="'+baseUrl+'">← Continue shopping</a></div>'+
-      (rows.length?'<div class="bs-cart-layout"><section class="bs-panel"><h2>Cart items</h2>'+items+'<button class="bs-remove" id="bs-clear-cart">Clear all items</button></section>'+
-      '<aside class="bs-panel bs-summary"><h2>Order summary</h2><div class="bs-summary-line"><span>Subtotal ('+cartCount()+' items)</span><strong>'+money(sub,data.store.currency)+'</strong></div><div class="bs-summary-line"><span>Delivery fee</span><strong>'+money(fee,data.store.currency)+'</strong></div><div class="bs-summary-line bs-summary-total"><span>Total</span><strong>'+money(sum,data.store.currency)+'</strong></div>'+
+    return '<div class="bs-shell bs-cart-page"><div class="bs-cart-head"><div><h1 class="text-3xl font-bold text-foreground">Shopping Cart</h1><p>'+cartCount()+' '+(cartCount()===1?'item':'items')+' in your cart</p></div><a class="bs-text-link" href="'+baseUrl+'">← Continue shopping</a></div>'+
+      (rows.length?'<div class="bs-cart-layout"><section class="bs-panel"><h2 class="text-lg font-semibold text-foreground">Cart items</h2>'+items+'<button class="bs-remove" id="bs-clear-cart">Clear all items</button></section>'+
+      '<aside class="bs-panel bs-summary"><h2 class="text-lg font-semibold text-foreground">Order summary</h2><div class="bs-summary-line"><span>Subtotal ('+cartCount()+' items)</span><strong>'+money(sub,data.store.currency)+'</strong></div><div class="bs-summary-line"><span>Delivery fee</span><strong>'+money(fee,data.store.currency)+'</strong></div><div class="bs-summary-line bs-summary-total"><span>Total</span><strong>'+money(sum,data.store.currency)+'</strong></div>'+
       '<form id="bs-checkout" class="bs-checkout-form"><h3>Delivery details</h3><div class="bs-fields">'+
       '<label class="bs-field">Full name<input name="buyer_name" required minlength="2" maxlength="120"></label><label class="bs-field">Phone number<input name="buyer_phone" required minlength="7" maxlength="40"></label>'+
       '<label class="bs-field">Email (optional)<input name="buyer_email" type="email" maxlength="160"></label><label class="bs-field">City<input name="delivery_city" maxlength="100"></label>'+
@@ -180,9 +187,9 @@
     else {
       const s=settings();
       const filtered=data.products.filter(p=>(String(p.title||"")+" "+String(p.description||"")+" "+String(p.category||"")).toLowerCase().includes(searchText.toLowerCase()));
-      content='<div class="bs-shell"><section class="bs-intro"><span class="bs-eyebrow">Welcome to '+safe(storeName())+'</span><h1>Discover the collection</h1><p>'+safe(s.description||"Explore our latest products and place your order directly with us.")+'</p></section>'+
+      content='<div class="bs-shell"><section class="bs-intro"><span class="bs-eyebrow">Welcome to '+safe(storeName())+'</span><h1 class="text-primary leading-tight text-4xl font-semibold tracking-tight text-balance lg:leading-[1.1] xl:text-5xl xl:tracking-tight">Discover the collection</h1><p class="text-foreground text-base max-w-3xl mx-auto text-balance sm:text-lg">'+safe(s.description||"Explore our latest products and place your order directly with us.")+'</p></section>'+
         (validUrl(s.bannerUrl)?'<div class="bs-banner"><img src="'+safe(validUrl(s.bannerUrl))+'" alt="'+safe(storeName())+'"></div>':'')+
-        '<section class="bs-catalogue" id="bs-products"><div class="bs-section-head"><div><h2>Our products</h2><p>'+filtered.length+' products available</p></div></div>'+
+        '<section class="bs-catalogue" id="bs-products"><div class="bs-section-head"><div><h2 class="text-xl font-semibold text-foreground">Our products</h2><p class="text-sm text-muted-foreground">'+filtered.length+' products available</p></div></div>'+
         '<div class="bs-grid">'+(filtered.length?filtered.map(productCard).join(""):'<div class="bs-empty"><strong>No products found</strong>Try a different search or check back soon.</div>')+'</div></section></div>';
     }
     app.innerHTML=themeMarkup(content);
@@ -198,7 +205,7 @@
     updateCount();
     const search=$("#bs-search"), mobileSearch=$("#bs-search-mobile");
     [search,mobileSearch].filter(Boolean).forEach(el=>{if(el.dataset.bound)return;el.dataset.bound="1";el.addEventListener("input",e=>{searchText=e.target.value;render();const a=$("#bs-search"),b=$("#bs-search-mobile");if(a)a.value=searchText;if(b)b.value=searchText;});});
-    const menu=$("#bs-menu");if(menu&&!menu.dataset.bound){menu.dataset.bound="1";menu.onclick=()=>$("#bs-mobile-nav").classList.toggle("open");}
+    const menu=$("#bs-menu");if(menu&&!menu.dataset.bound){menu.dataset.bound="1";menu.onclick=()=>$("#bs-mobile-nav").classList.toggle("hidden");}
     const searchOpen=$("#bs-search-open");if(searchOpen&&!searchOpen.dataset.bound){searchOpen.dataset.bound="1";searchOpen.onclick=()=>{const m=$("#bs-mobile-search");m.hidden=!m.hidden;if(!m.hidden)$("#bs-search-mobile").focus()};}
     const cartOpen=$("#bs-cart-open");if(cartOpen&&!cartOpen.dataset.bound){cartOpen.dataset.bound="1";cartOpen.onclick=()=>{location.hash="cart";render();window.scrollTo(0,0)};}
     app.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>add(data.products.find(p=>p.id===b.dataset.add))));
