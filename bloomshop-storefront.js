@@ -134,16 +134,16 @@
   const footer = () => {
     const s=settings();
     return '<footer class="bs-footer" id="bs-footer"><div class="bs-shell"><div class="bs-footer-grid">'+
-      '<div><div class="bs-footer-brand">'+safe(storeName())+'</div><p>'+safe(s.description || "Discover our collection and shop directly from our store.")+'</p></div>'+
+      '<div class="lg:col-span-2"><div class="bs-footer-brand">'+safe(storeName())+'</div><p>'+safe(s.description || "Discover our collection and shop directly from our store.")+'</p></div>'+
       '<div><h3>Shop</h3><ul><li><a href="'+baseUrl+'">All products</a></li><li><a href="'+baseUrl+'#bs-products">Browse collection</a></li></ul></div>'+
       '<div><h3>Customer care</h3><ul>'+(s.email?'<li><a href="mailto:'+safe(s.email)+'">'+safe(s.email)+'</a></li>':'')+(s.phone?'<li><a href="tel:'+safe(s.phone)+'">'+safe(s.phone)+'</a></li>':'')+(s.address?'<li>'+safe(s.address)+'</li>':'')+'<li><a href="/">Seller sign in</a></li></ul></div>'+
       '<div><h3>Information</h3><ul><li>Delivery fee: '+money(s.deliveryFee||0,data.store.currency)+'</li><li>Secure order submission</li><li>Powered by Strap</li></ul></div>'+
-      '</div><div class="bs-footer-bottom"><span>© '+new Date().getFullYear()+' '+safe(storeName())+'. All rights reserved.</span><span>Storefront powered by <a href="/">Strap</a></span></div></div></footer>';
+      '</div><div class="bs-footer-bottom"><span>© '+new Date().getFullYear()+' '+safe(storeName())+'. All rights reserved.</span><p class="text-xs text-muted-foreground mt-2">Template by <a class="font-semibold hover:text-primary" href="https://github.com/bloomtpl" target="_blank" rel="noopener noreferrer">Bloomtpl</a> · Distributed by <a class="font-semibold hover:text-primary" href="https://themewagon.com" target="_blank" rel="noopener noreferrer">ThemeWagon</a></p></div><span>Storefront powered by <a href="/">Strap</a></span></div></div></footer>';
   };
   const productCard = p => {
     const image=validUrl(p.image_url), fav=!!favourites[p.id];
     return '<article class="bs-card"><div class="bs-card-media"><a class="bs-card-image-link" href="'+baseUrl+'/product/'+encodeURIComponent(p.slug)+'">'+
-      (image?'<img loading="lazy" src="'+safe(image)+'" alt="'+safe(p.title)+'">':'<div class="bs-no-image">Image not available</div>')+
+      (image?'<img class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" src="'+safe(image)+'" alt="'+safe(p.title)+'">':'<div class="bs-no-image">Image not available</div>')+
       '</a><span class="bs-quick"><button type="button" data-quick="'+safe(p.id)+'">'+icon("eye")+' Quick view</button></span></div>'+
       '<button class="bs-fav '+(fav?'active':'')+'" data-fav="'+safe(p.id)+'" aria-label="'+(fav?'Remove from':'Add to')+' favourites">'+icon("heart")+'</button>'+
       '<div class="bs-card-body">'+(p.category?'<div class="bs-category">'+safe(p.category)+'</div>':'')+
@@ -153,9 +153,9 @@
   };
   const productPage = p => {
     const s=settings(), image=validUrl(p.image_url);
-    return '<div class="bs-shell"><section class="bs-product"><div class="bs-product-image">'+(image?'<img src="'+safe(image)+'" alt="'+safe(p.title)+'">':'<div class="bs-no-image">Image not available</div>')+'</div>'+
+    return '<div class="bs-shell"><section class="bs-product"><div class="bs-product-image">'+(image?'<img class="w-full h-auto max-h-[500px] object-cover rounded-xl" src="'+safe(image)+'" alt="'+safe(p.title)+'">':'<div class="bs-no-image">Image not available</div>')+'</div>'+
       '<div class="bs-product-info"><div class="bs-breadcrumb"><a href="'+baseUrl+'">Home</a><span>/</span><a href="'+baseUrl+'">Shop</a><span>/</span><span>'+safe(p.title)+'</span></div>'+
-      (p.category?'<div class="bs-category">'+safe(p.category)+'</div>':'')+'<h1>'+safe(p.title)+'</h1><div class="bs-price">'+money(p.price,data.store.currency)+'</div>'+
+      (p.category?'<div class="bs-category">'+safe(p.category)+'</div>':'')+'<h1 class="text-3xl lg:text-4xl font-bold text-foreground mb-4">'+safe(p.title)+'</h1><div class="bs-price">'+money(p.price,data.store.currency)+'</div>'+
       '<p class="bs-product-desc">'+safe(p.description||"Contact the store for more information about this product.")+'</p>'+
       '<button class="bs-add" data-add="'+safe(p.id)+'">Add to cart</button><div class="bs-product-meta"><span>Store: '+safe(storeName())+'</span>'+(p.sku?'<span>SKU: '+safe(p.sku)+'</span>':'')+'<span>Orders are submitted securely to the seller.</span></div>'+
       '</div></section><div class="bs-section-head"><div><h2>You may also like</h2><p>Explore more from this store</p></div><a class="bs-text-link" href="'+baseUrl+'">View all products</a></div>'+
@@ -163,7 +163,7 @@
   };
   const cartPage = () => {
     const rows=cartRows(), fee=Number(settings().deliveryFee)||0, sub=total(), sum=sub+fee;
-    const items=rows.map(x=>'<div class="bs-cart-row">'+(validUrl(x.product.image_url)?'<img src="'+safe(validUrl(x.product.image_url))+'" alt="'+safe(x.product.title)+'">':'<div class="bs-cart-image-placeholder">No image</div>')+'<div><p class="bs-cart-item-name">'+safe(x.product.title)+'</p><div class="bs-cart-item-price">'+money(x.product.price,data.store.currency)+' each</div><div class="bs-qty"><button data-qty="'+safe(x.product.id)+'" data-delta="-1" aria-label="Decrease quantity">−</button><span>'+x.qty+'</span><button data-qty="'+safe(x.product.id)+'" data-delta="1" aria-label="Increase quantity">+</button></div></div><div class="bs-line-total">'+money(x.product.price*x.qty,data.store.currency)+'<br><button class="bs-remove" data-remove="'+safe(x.product.id)+'">Remove</button></div></div>').join("");
+    const items=rows.map(x=>'<div class="bs-cart-row">'+(validUrl(x.product.image_url)?'<img class="w-24 h-24 rounded-lg object-cover bg-muted shrink-0" src="'+safe(validUrl(x.product.image_url))+'" alt="'+safe(x.product.title)+'">':'<div class="bs-cart-image-placeholder">No image</div>')+'<div><p class="bs-cart-item-name">'+safe(x.product.title)+'</p><div class="bs-cart-item-price">'+money(x.product.price,data.store.currency)+' each</div><div class="bs-qty"><button data-qty="'+safe(x.product.id)+'" data-delta="-1" aria-label="Decrease quantity">−</button><span>'+x.qty+'</span><button data-qty="'+safe(x.product.id)+'" data-delta="1" aria-label="Increase quantity">+</button></div></div><div class="bs-line-total">'+money(x.product.price*x.qty,data.store.currency)+'<br><button class="bs-remove" data-remove="'+safe(x.product.id)+'">Remove</button></div></div>').join("");
     return '<div class="bs-shell bs-cart-page"><div class="bs-cart-head"><div><h1 class="text-3xl font-bold text-foreground">Shopping Cart</h1><p>'+cartCount()+' '+(cartCount()===1?'item':'items')+' in your cart</p></div><a class="bs-text-link" href="'+baseUrl+'">← Continue shopping</a></div>'+
       (rows.length?'<div class="bs-cart-layout"><section class="bs-panel"><h2 class="text-lg font-semibold text-foreground">Cart items</h2>'+items+'<button class="bs-remove" id="bs-clear-cart">Clear all items</button></section>'+
       '<aside class="bs-panel bs-summary"><h2 class="text-lg font-semibold text-foreground">Order summary</h2><div class="bs-summary-line"><span>Subtotal ('+cartCount()+' items)</span><strong>'+money(sub,data.store.currency)+'</strong></div><div class="bs-summary-line"><span>Delivery fee</span><strong>'+money(fee,data.store.currency)+'</strong></div><div class="bs-summary-line bs-summary-total"><span>Total</span><strong>'+money(sum,data.store.currency)+'</strong></div>'+
