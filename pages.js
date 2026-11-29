@@ -1,4 +1,4 @@
-/* Strap – every sidebar page except Products: Orders, Collections, Inventory, Purchase orders, Transfers,
+/* Strap – workspace pages: Enquiries, Collections, Inventory, Purchase orders, Transfers,
    Gift cards, Customers, Growth, Online store, MCP, Settings, plus today's sales, sales history and the new-sale page.
    Lists are kept in memory for now – swap `store` for real API calls later. */
 window.StrapPages = (() => {
@@ -8,7 +8,7 @@ window.StrapPages = (() => {
   const store = {};
 
   const CFG = {
-    orders: { t: 'Orders', i: 'inbox', ill: 'orders', h: 'No orders yet', p: 'New orders show up here as soon as you make a sale.' },
+    orders: { t: 'Enquiries', i: 'inbox', ill: 'orders', h: 'No enquiries yet', p: 'Customer requests from your WhatsApp shop will appear here.' },
     collections: { t: 'Collections', i: 'collections', ill: 'collections', h: 'Group your products', p: 'Collections organise your products into groups like “New in” or “Best sellers”. Create one, then pick it when you add a product.', cta: 'Create collection',
       fields: [['Collection name', 'text', 'e.g. New arrivals'], ['Description', 'text', 'Optional']] },
     purchase: { t: 'Purchase orders', i: 'clipboard', ill: 'purchase', h: 'Restock with confidence', p: 'Create purchase orders to order stock from your suppliers and track what’s on the way.', cta: 'Create purchase order',
