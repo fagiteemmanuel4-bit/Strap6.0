@@ -1277,7 +1277,7 @@ const storePublic = async slug => (await q("select * from stores where slug=$1 a
 const storeSettings = v => {
   const s=v&&typeof v==='object'&&!Array.isArray(v)?v:{}, b=s.bankTransfer&&typeof s.bankTransfer==='object'?s.bankTransfer:{};
   return {description:String(s.description||'').slice(0,500),logoUrl:String(s.logoUrl||'').slice(0,500),bannerUrl:String(s.bannerUrl||'').slice(0,500),
-    phone:String(s.phone||'').slice(0,40),email:lower(s.email||'').slice(0,160),address:String(s.address||'').slice(0,300),
+    phone:String(s.phone||'').slice(0,40),whatsappNumber:String(s.whatsappNumber||'').trim().slice(0,16),about:String(s.about||s.description||'').slice(0,500),email:lower(s.email||'').slice(0,160),address:String(s.address||'').slice(0,300),
     announcement:String(s.announcement||'').slice(0,180),deliveryFee:Math.max(0,Math.min(1e8,Number(s.deliveryFee)||0)),
     bankTransfer:{bankName:String(b.bankName||'').trim().slice(0,100),accountNumber:String(b.accountNumber||'').replace(/\s/g,'').slice(0,30),
       accountName:String(b.accountName||'').trim().slice(0,120),instructions:String(b.instructions||'').trim().slice(0,500)},
@@ -1291,7 +1291,7 @@ H['storefront'] = async (req,res,user) => {
   const b=req.body||{}, name=String(b.name||current&&current.name||'').trim().slice(0,100);
   const slug=storeSlugify(b.slug||current&&current.slug||name), currency=String(b.currency||current&&current.currency||'NGN').toUpperCase();
   if(name.length<2||slug.length<3||storeReserved.has(slug)||!/^[A-Z]{3}$/.test(currency)) return [400,{ok:false,msg:'Enter a valid store name, address and currency.'}];
-  const settings=storeSettings(b.settings||current&&current.settings||{}), status=b.status==='published'?'published':b.status==='paused'?'paused':(current&&current.status==='published'?'published':'draft');
+  const settings=storeSettings(b.settings||current&&current.settings||{}); if(settings.whatsappNumber&&!/^\\+[1-9]\\d{7,14}$/.test(settings.whatsappNumber)) return [400,{ok:false,msg:'Enter WhatsApp in international format, e.g. +2348012345678.'}]; const status=b.status==='published'?'published':b.status==='paused'?'paused':(current&&current.status==='published'?'published':'draft');
   try {
     const row=(await q("insert into stores(owner_id,slug,name,status,currency,settings) values($1,$2,$3,$4,$5,$6::jsonb) on conflict(owner_id) do update set slug=excluded.slug,name=excluded.name,status=excluded.status,currency=excluded.currency,settings=excluded.settings,updated_at=now() returning *",
       [user.id,slug,name,status,currency,JSON.stringify(settings)]))[0];
@@ -1329,7 +1329,7 @@ H['storefront/products/update'] = async (req,res,user) => {
 };
 H['storefront/public'] = async req => {
   const store=await storePublic(req.body.slug||req.query.slug); if(!store) return [404,{ok:false,msg:'This store is unavailable.'}];
-  const products=await q('select id,slug,title,description,price,sku,category,image_url,featured from store_products where store_id=$1 and visible=true order by featured desc,sort_order,title',[store.id]);
+  const products=(await q('select id,slug,title,description,price,sku,category,image_url,featured,product_snapshot from store_products where store_id=$1 and visible=true order by featured desc,sort_order,title',[store.id])).map(p=>({id:p.id,slug:p.slug,title:p.title,description:p.description,price:p.price,sku:p.sku,category:p.category,image_url:p.image_url,featured:p.featured,stock_tracked:!!(p.product_snapshot||{}).tracked,stock_qty:Number((p.product_snapshot||{}).qty)||0}));
   return [200,{ok:true,store:{id:store.id,slug:store.slug,name:store.name,currency:store.currency,settings:storeSettings(store.settings)},products}];
 };
 H['storefront/orders'] = async (req,res,user) => {
@@ -1396,22 +1396,45 @@ H['storefront/order'] = async (req,res) => {
 };
 
 
+H['storefront/enquiries'] = async (req,res,user,staff) => {
+  if(!user) return [401,{ok:false,msg:'Sign in to view enquiries.'}];
+  const store=await storeOwner(user.id); if(!store) return [404,{ok:false,msg:'Set up your shop first.'}];
+  const rows=await q("select id,reference_code,product_id,product_name,product_price,quantity,customer_name,customer_phone,note,status,source,created_at,updated_at,merchant_note from store_enquiries where store_id=$1 order by created_at desc limit 500",[store.id]);
+  return [200,{ok:true,enquiries:rows}];
+};
+H['storefront/enquiry/update'] = async (req,res,user,staff) => {
+  if(!user) return [401,{ok:false,msg:'Sign in to update enquiries.'}];
+  const store=await storeOwner(user.id); if(!store) return [404,{ok:false}];
+  const b=req.body||{}, status=['New','Contacted','Completed','Cancelled'].includes(b.status)?b.status:null;
+  const note=b.merchant_note==null?null:String(b.merchant_note).slice(0,1000);
+  const rows=await q("update store_enquiries set status=coalesce($3,status),merchant_note=coalesce($4,merchant_note),updated_at=now() where id=$1 and store_id=$2 returning id,reference_code,status,merchant_note,updated_at",[String(b.id||''),store.id,status,note]);
+  return rows.length?[200,{ok:true,enquiry:rows[0]}]:[404,{ok:false,msg:'Enquiry not found.'}];
+};
+H['storefront/enquiry'] = async req => {
+  if(req.method!=='POST') return [405,{ok:false}];
+  const b=req.body||{};
+  if(String(b.website||'').trim()) return [400,{ok:false,msg:'Invalid request.'}];
+  const store=await storePublic(b.slug); if(!store) return [404,{ok:false,msg:'This shop is unavailable.'}];
+  const productId=String(b.product_id||''), name=String(b.customer_name||'').trim().slice(0,120);
+  const phone=String(b.customer_phone||'').trim().slice(0,40), note=String(b.note||'').trim().slice(0,500), quantity=Math.floor(Number(b.quantity)||0);
+  if(name.length<2||quantity<1||quantity>99) return [400,{ok:false,msg:'Enter your name and a valid quantity.'}];
+  const ip=String(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||'').split(',')[0].trim().slice(0,80)||'unknown';
+  if(await actionBlocked(req,ip,'store-enquiry')) return [429,{ok:false,msg:'Too many requests. Please wait before trying again.'}];
+  const p=(await q("select id,title,price,product_snapshot from store_products where id=$1 and store_id=$2 and visible=true limit 1",[productId,store.id]))[0];
+  if(!p) return [404,{ok:false,msg:'This product is unavailable.'}];
+  const snap=p.product_snapshot||{}; if(snap.tracked&&(Number(snap.qty)||0)<quantity) return [409,{ok:false,msg:'There is not enough stock for this quantity.'}];
+  const enquiry=(await q("insert into store_enquiries(store_id,product_id,product_name,product_price,quantity,customer_name,customer_phone,note,source) values($1,$2,$3,$4,$5,$6,$7,$8,'whatsapp_tap') returning id,reference_code,created_at",[store.id,p.id,p.title,p.price,quantity,name,phone,note]))[0];
+  await recordAction(req,ip,'store-enquiry').catch(()=>{});
+  return [201,{ok:true,enquiry}];
+};
+
 H['storefront/page'] = async (req,res) => {
-  const slug=lower(req.query.slug||''), store=await storePublic(slug);
-  if(!store) { res.statusCode=404; res.setHeader('Content-Type','text/html; charset=utf-8'); res.end('<!doctype html><title>Store unavailable</title><main><h1>This store is unavailable</h1><p>Check the address or contact the seller.</p></main>'); return null; }
-  const settings=storeSettings(store.settings), products=await q('select id,slug,title,description,price,sku,category,image_url,featured from store_products where store_id=$1 and visible=true order by featured desc,sort_order,title',[store.id]);
-  const selected=products.find(p=>p.slug===String(req.query.product||''))||null;
-  if(req.query.product&&!selected){res.statusCode=404;res.setHeader('Content-Type','text/html; charset=utf-8');res.end('<!doctype html><title>Product not found</title><h1>Product not found</h1>');return null;}
-  const title=selected?selected.title+' · '+store.name:(settings.seoTitle||store.name), description=settings.seoDescription||settings.description||('Shop '+store.name+' online.');
-  const canonical=origin(req)+'/store/'+encodeURIComponent(slug)+(selected?'/product/'+encodeURIComponent(selected.slug):'');
-  await q("insert into store_analytics_events(store_id,event_type,product_id) values($1,'store_view',$2)",[store.id,selected?selected.id:null]).catch(()=>[]);
-  const schema=selected?{'@context':'https://schema.org','@type':'Product',name:selected.title,description:selected.description,image:selected.image_url?[selected.image_url]:undefined,offers:{'@type':'Offer',price:String(selected.price),priceCurrency:store.currency,availability:'https://schema.org/InStock',url:canonical}}:{'@context':'https://schema.org','@type':'Store',name:store.name,url:origin(req)+'/store/'+encodeURIComponent(slug),description,telephone:settings.phone||undefined};
-  const payload=JSON.stringify({slug:store.slug,product:selected&&selected.slug||''}).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026');
-  const logo=settings.logoUrl&&/^(https?:\/\/|\/)/i.test(settings.logoUrl)?'<img class="w-10 h-10 object-contain rounded-lg" src="'+esc(settings.logoUrl)+'" alt="">':'';
-  const announcement=settings.announcement||('Welcome to '+store.name);
-  const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ffffff"><title>'+esc(title)+'</title><meta name="description" content="'+esc(description)+'"><link rel="canonical" href="'+esc(canonical)+'"><meta property="og:type" content="website"><meta property="og:title" content="'+esc(title)+'"><meta property="og:description" content="'+esc(description)+'"><meta property="og:url" content="'+esc(canonical)+'">'+(settings.logoUrl?'<meta property="og:image" content="'+esc(settings.logoUrl)+'">':'')+'<script type="application/ld+json">'+JSON.stringify(schema).replace(/</g,'\\u003c')+'</script><link rel="stylesheet" href="/assets/bloomshop-theme-entry.css"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"></head><body class="bloom-store antialiased flex flex-col min-h-screen" style="font-family:Inter, sans-serif"><div class="bs-topline bg-primary text-primary-foreground text-center text-xs py-2 px-4">'+esc(announcement)+'</div><header class="bs-header sticky top-0 z-50 transition-all duration-300 bg-white/80 backdrop-blur-md border-b border-gray-200 shadow-sm"><div class="bs-shell container mx-auto px-4 sm:px-6 lg:px-8"><div class="bs-header-inner flex items-center justify-between gap-4 py-4"><a class="bs-brand text-2xl tracking-tight text-gray-900 hover:text-gray-700 transition-colors flex items-center gap-2 font-semibold" href="/store/'+esc(slug)+'">'+logo+'<span>'+esc(store.name)+'</span></a><nav class="bs-nav hidden md:flex items-center space-x-1" aria-label="Store navigation"><a class="relative py-2 px-4 rounded-lg text-sm font-medium transition-all duration-200 text-gray-700 hover:bg-gray-100 hover:text-gray-900" href="/store/'+esc(slug)+'">Shop</a><a class="relative py-2 px-4 rounded-lg text-sm font-medium transition-all duration-200 text-gray-700 hover:bg-gray-100 hover:text-gray-900" href="#bs-footer">Contact</a></nav><label class="bs-search hidden lg:flex relative flex-1 max-w-md mx-8">'+
-    '<svg class="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg><input id="bs-search" type="search" placeholder="Search products..." aria-label="Search products" class="w-full pl-10 pr-4 py-2 text-sm border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition-all"></label><div class="bs-actions flex items-center space-x-2 sm:space-x-4"><button class="bs-icon-btn bs-menu-btn md:hidden relative p-2 rounded-full hover:bg-gray-100 transition-colors text-gray-700 border-0 bg-transparent cursor-pointer" id="bs-menu" aria-label="Open menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></button><button class="bs-icon-btn lg:hidden relative p-2 rounded-full hover:bg-gray-100 transition-colors text-gray-700 border-0 bg-transparent cursor-pointer" id="bs-search-open" aria-label="Search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg></button><button class="bs-icon-btn relative p-2 rounded-full hover:bg-gray-100 transition-colors text-gray-700 border-0 bg-transparent cursor-pointer" id="bs-cart-open" aria-label="Shopping cart"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg><span class="bs-count absolute -top-1 -right-1 bg-primary text-white text-xs font-bold rounded-full min-w-5 h-5 flex items-center justify-center px-1" id="bs-cart-count">0</span></button></div></div><div class="bs-mobile-search lg:hidden mt-4" id="bs-mobile-search" hidden><label class="bs-search relative w-full" style="display:block;max-width:none"><svg class="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg><input id="bs-search-mobile" type="search" placeholder="Search products..." aria-label="Search products" class="w-full pl-10 pr-4 py-3 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent"></label></div><nav class="bs-mobile-nav hidden md:hidden mt-4 flex flex-col space-y-3 pb-4 border-b border-gray-200" id="bs-mobile-nav"><a class="relative py-2 px-4 rounded-lg text-sm font-medium transition-all duration-200 text-gray-700 hover:bg-gray-100 hover:text-gray-900" href="/store/'+esc(slug)+'">Shop</a><a class="relative py-2 px-4 rounded-lg text-sm font-medium transition-all duration-200 text-gray-700 hover:bg-gray-100 hover:text-gray-900" href="#bs-footer">Contact</a></nav></div></header><main id="sf-app" class="bs-main flex-grow bg-background"><div class="bs-loading py-20 text-center text-muted-foreground">Loading '+esc(store.name)+'…</div></main><div id="bs-footer-root"></div><script>window.STRAP_STOREFRONT='+payload+';</script><script src="/bloomshop-storefront.js" defer></script></body></html>';
-  res.statusCode=200;res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','no-store');res.end(html);return null;
+ const slug=lower(req.query.slug||''),store=await storePublic(slug);
+ const start='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#fff"><title>'+esc(store?store.name:'Shop unavailable')+'</title><link rel="stylesheet" href="/whatsapp-shop.css"></head><body><div id="shop-app"><p class="shop-state">Loading shop…</p></div>';
+ if(!store){res.statusCode=404;res.setHeader('Content-Type','text/html; charset=utf-8');res.end(start+'<script>document.getElementById("shop-app").innerHTML="<h1>Shop unavailable</h1><p>Check the link and try again.</p>"</script></body></html>');return null;}
+ const payload=JSON.stringify({slug:store.slug}).replace(/</g,'\\u003c');
+ res.statusCode=200;res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','no-store');
+ res.end(start+'<script>window.STRAP_SHOP='+payload+'</script><script src="/whatsapp-shop.js" defer></script></body></html>');return null;
 };
 
 /* ---- images stored inside Neon (bytea) ---- */
@@ -1468,7 +1491,7 @@ H['storefront/sitemap'] = async (req,res) => {
   const xmlEsc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
   let urls='';
   for(const store of rows) {
-    const base=origin(req)+'/store/'+encodeURIComponent(store.slug);
+    const base=origin(req)+'/s/'+encodeURIComponent(store.slug);
     urls+='<url><loc>'+xmlEsc(base)+'</loc><lastmod>'+new Date(store.updated_at).toISOString()+'</lastmod></url>';
     const products=await q("select slug,updated_at from store_products where store_id=(select id from stores where slug=$1) and visible=true",[store.slug]);
     for(const p of products) urls+='<url><loc>'+xmlEsc(base+'/product/'+encodeURIComponent(p.slug))+'</loc><lastmod>'+new Date(p.updated_at).toISOString()+'</lastmod></url>';
