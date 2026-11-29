@@ -1314,7 +1314,7 @@ H['storefront/products'] = async (req,res,user) => {
       let slug=prior?prior.slug:(storeSlugify(p.title||p.name||p.id)||'product');
       if(!prior) { const base=slug.slice(0,40); slug=base; let suffix=2; while(usedSlugs.has(slug)) slug=base+'-'+(suffix++); usedSlugs.add(slug); }
       await q('insert into store_products(store_id,source_product_id,source_branch_id,slug,title,description,price,sku,category,image_url,product_snapshot) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb) on conflict(store_id,source_product_id,source_branch_id) do update set title=excluded.title,description=excluded.description,price=excluded.price,sku=excluded.sku,category=excluded.category,image_url=excluded.image_url,product_snapshot=excluded.product_snapshot,updated_at=now()',
-        [store.id,String(p.id).slice(0,120),branch,slug,title,String(p.description||p.details||'').slice(0,4000),Math.max(0,Number(p.price)||0),String(p.sku||'').slice(0,100),String(p.category||'').slice(0,100),String(p.image||p.imageUrl||'').slice(0,1000),JSON.stringify({tracked:!!p.tracked,qty:Number(p.qty)||0,status:p.status||'active'})]);
+        [store.id,String(p.id).slice(0,120),branch,slug,title,String(p.description||p.details||'').slice(0,4000),Math.max(0,Number(p.price)||0),String(p.sku||'').slice(0,100),String(p.category||'').slice(0,100),String([p.image,p.imageUrl,...(Array.isArray(p.files)?p.files.map(file=>file&&file.url):[])].find(value=>typeof value==='string'&&(/^(https?:\\/\\/)/i.test(value)||/^\\/api\\/media\\?id=[A-Za-z0-9_-]+$/i.test(value)))||'').slice(0,1000),JSON.stringify({tracked:!!p.tracked,qty:Number(p.qty)||0,status:p.status||'active'})]);
       synced++;
     }
   }
@@ -1417,9 +1417,17 @@ H['storefront/page'] = async (req,res) => {
 /* ---- images stored inside Neon (bytea) ---- */
 H['media'] = async (req, res, user, staff) => {
   if (req.method === 'GET') {
-    const r = (await q("select mime,data,user_id,coalesce(to_jsonb(m)->>'visibility','public') as visibility from media m where id=$1", [String(req.query.id || '')]).catch(() => []))[0];
-    if (!r || (r.visibility === 'private' && (!user || String(user.id) !== String(r.user_id)))) { res.statusCode = 404; res.end(); return null; }
-    res.setHeader('Content-Type', r.mime); res.setHeader('Cache-Control', r.visibility === 'private' ? 'private, no-store' : 'public, max-age=31536000, immutable'); res.end(r.data); return null;
+    const id = String(req.query.id || '');
+    if (!id) {
+      const ownerId = staff && staff.role === 'Stock keeper' ? staff.owner_id : user && user.id;
+      if (!ownerId) return [403, { ok: false, msg: 'Sign in to view your media library.' }];
+      const media = await q("select id::text as id,name,mime,coalesce(to_jsonb(m)->>'created_at','') as created_at from media m where user_id=$1 and mime like 'image/%' order by (to_jsonb(m)->>'created_at') desc nulls last limit 100", [ownerId]);
+      return [200, { ok: true, media: media.map(item => ({ ...item, url: '/api/media?id=' + item.id })) }];
+    }
+    const r = (await q("select mime,data,user_id,coalesce(to_jsonb(m)->>'visibility','public') as visibility from media m where id=$1", [id]).catch(() => []))[0];
+    const ownerId = staff && staff.role === 'Stock keeper' ? staff.owner_id : user && user.id;
+    if (!r || (r.visibility === 'private' && String(ownerId || '') !== String(r.user_id))) { res.statusCode = 404; res.end(); return null; }
+    res.setHeader('Content-Type', r.mime); res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', r.visibility === 'private' ? 'private, no-store' : 'public, max-age=31536000, immutable'); res.end(r.data); return null;
   }
   if (!user && !(staff && staff.role === 'Stock keeper')) return [403, { ok: false }];
   const { name, type, data } = req.body || {};
