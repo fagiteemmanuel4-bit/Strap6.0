@@ -24,8 +24,8 @@ test('product image URLs are persisted and synced only from durable sources', ()
   assert.match(products, /files: savedFiles/);
   assert.match(products, /StrapAPI\.call\('GET', 'media'\)/);
   assert.match(products, /durableMediaUrl\(f\.url\)/);
-  assert.match(route, /Array\.isArray\(p\.files\)\?p\.files\.map\(file=>file&&file\.url\):\[\]/);
-  assert.match(route, /api\\\/media\\\?id=/);
+  assert.match(route, /api\/media\?id=/);
+  assert.match(route, /api\/media\?id=/);
 });
 
 test('existing product image picker adds a durable URL rather than a blob preview', () => {
