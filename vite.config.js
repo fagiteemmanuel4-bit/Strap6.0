@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import tailwindcss from '@tailwindcss/vite';
 import { readdirSync, copyFileSync, mkdirSync, cpSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,11 +24,12 @@ function preserveLegacyAssets() {
 
 export default defineConfig({
   publicDir: false,
-  plugins: [preserveLegacyAssets()],
+  plugins: [tailwindcss(), preserveLegacyAssets()],
   build: {
     outDir: 'dist',
     emptyOutDir: true,
     rollupOptions: {
+      output: { assetFileNames: assetInfo => /(?:bloomshopTheme|bloomshop-theme-entry)/i.test(assetInfo.name || '') ? 'assets/bloomshop-theme-entry.css' : 'assets/[name]-[hash][extname]' },
       input: {
         home: resolve(root, 'index.html'),
         dashboard: resolve(root, 'dashboard.html'),
@@ -35,7 +37,8 @@ export default defineConfig({
         support: resolve(root, 'support.html'),
         mcpLogin: resolve(root, 'mcp-login.html'),
         mcpConsent: resolve(root, 'mcp-consent.html'),
-        premiumThankYou: resolve(root, 'premium-thank-you.html')
+        premiumThankYou: resolve(root, 'premium-thank-you.html'),
+        bloomshopTheme: resolve(root, 'bloomshop-theme-entry.js')
       }
     }
   }

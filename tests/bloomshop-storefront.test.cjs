@@ -8,9 +8,9 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
 test('public storefront serves the BloomShop theme assets', () => {
   const api = read('api/[...route].js');
-  assert.match(api, /\/bloomshop-storefront\.css/);
+  assert.match(api, /\/assets\/bloomshop-theme-entry\.css/);
   assert.match(api, /\/bloomshop-storefront\.js/);
-  assert.match(api, /class="bloom-store"/);
+  assert.match(api, /class="bloom-store/);
   assert.match(api, /id="bs-footer-root"/);
 });
 
@@ -42,9 +42,10 @@ test('BloomShop storefront supports product detail, search and per-store cart pe
 });
 
 test('BloomShop theme includes responsive catalogue, product and cart layouts', () => {
-  const css = read('bloomshop-storefront.css');
-  assert.match(css, /\.bs-grid/);
-  assert.match(css, /\.bs-product/);
-  assert.match(css, /\.bs-cart-layout/);
-  assert.match(css, /@media\(max-width:680px\)/);
+  const css = read('bloomshop-template.css');
+  const client = read('bloomshop-storefront.js');
+  assert.match(css, /@import "tailwindcss"/);
+  assert.match(client, /grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3/);
+  assert.match(client, /grid lg:grid-cols-2 gap-12/);
+  assert.match(client, /grid lg:grid-cols-3 gap-8/);
 });
