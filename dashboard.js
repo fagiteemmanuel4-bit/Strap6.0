@@ -119,7 +119,8 @@
     };
     if (!Array.isArray(data.hourly) || !data.hourly.length) data.hourly = Array(12).fill(0);
     try {
-      buildDash(data);\n      startEnquiryWatch();
+      buildDash(data);
+      startEnquiryWatch();
       dash.hidden = false; document.body.classList.add('is-dash');
       const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = document.documentElement.dataset.theme === 'dark' ? '#101110' : '#dbe94a';
       window.scrollTo(0, 0);
