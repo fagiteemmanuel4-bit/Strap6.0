@@ -1,6 +1,6 @@
 -- Additive WhatsApp enquiry workflow. Existing storefront tables and records are intentionally retained.
 CREATE SEQUENCE IF NOT EXISTS public.store_enquiries_reference_seq;
-DO $ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='strap_enquiry') THEN CREATE ROLE strap_enquiry NOLOGIN NOBYPASSRLS; END IF; END $;
+CREATE ROLE strap_enquiry NOLOGIN NOBYPASSRLS;
 ALTER ROLE strap_enquiry NOLOGIN NOBYPASSRLS;
 GRANT strap_enquiry TO neondb_owner;
 CREATE TABLE IF NOT EXISTS public.store_enquiries (
