@@ -52,18 +52,20 @@ window.StrapProducts = (() => {
     async getProducts() { return readProducts(); },
     async persistProducts(rows) { return writeProducts(rows); },
     async saveProduct(p) {
-      let image = p.image || '';
-      const f = (p.media || []).find(x => x && /^image\//.test(x.type || ''));
-      if (f) {
-        const u = await StrapAPI.upload(f);
-        if (!u) throw new Error('The product image could not be uploaded. Please try again.');
-        image = u;
+      const isDurable = value => typeof value === 'string' && (/^https?:\/\//i.test(value) || /^\/api\/media\?id=[A-Za-z0-9_-]+$/i.test(value));
+      const savedFiles = (Array.isArray(p.files) ? p.files : [])
+        .filter(file => file && isDurable(file.url))
+        .map(file => ({ name: String(file.name || 'Product image').slice(0, 120), type: String(file.type || 'image/jpeg'), url: file.url }));
+      for (const file of (Array.isArray(p.media) ? p.media : [])) {
+        if (!file || !/^image\//i.test(file.type || '')) continue;
+        const url = await StrapAPI.upload(file);
+        if (!url || !isDurable(url)) throw new Error('An image could not be saved to your media library. Please retry.');
+        if (!savedFiles.some(item => item.url === url)) savedFiles.push({ name: String(file.name || 'Product image').slice(0, 120), type: 'image/jpeg', url });
       }
+      if (!savedFiles.length && isDurable(p.image)) savedFiles.push({ name: 'Product image', type: 'image/jpeg', url: p.image });
       const { media, ...rest } = p;
-      // Build the record here, but let the caller persist the final list exactly once.
-      // Previously this function flushed the whole store and save() flushed it again,
-      // causing duplicate writes and intermittent save failures on slower connections.
-      return { ...rest, image, id: p.id ?? ('p' + Date.now() + Math.random().toString(36).slice(2, 7)) };
+      const image = savedFiles[0] ? savedFiles[0].url : (isDurable(p.image) ? p.image : '');
+      return { ...rest, image, files: savedFiles, id: p.id ?? ('p' + Date.now() + Math.random().toString(36).slice(2, 7)) };
     },
     async deleteProduct(id) {
       await writeProducts(readProducts().filter(x => String(x.id) !== String(id)));
@@ -459,8 +461,8 @@ window.StrapProducts = (() => {
           <div class="pm-drop">
             <div class="pm-thumbs" hidden></div>
             <div class="pm-dacts"><button type="button" class="pm-pill" data-upload>Upload new</button><button type="button" class="pm-ghost" data-existing>Select existing</button></div>
-            <small>Accepts images, videos, or 3D models</small>
-            <input type="file" accept="image/*,video/*,.glb,.gltf" multiple hidden data-file>
+            <small>Images are saved securely in your Strap media library.</small>
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden data-file>
           </div>
           <p class="pm-lb">Category</p>
           <label class="pm-fl sel"><select name="category"><option value="">Choose a product category</option>${CATEGORIES.map(c => `<option>${c}</option>`).join('')}</select>${ic('chevUD', 18, 2)}</label>
@@ -624,15 +626,50 @@ window.StrapProducts = (() => {
       if (edRange) { const s = getSelection(); s.removeAllRanges(); s.addRange(edRange); }
       document.execCommand('formatBlock', false, e.target.value);
     });
-    // media
+    // Media uploads are stored in Neon; existing images can be reused from the owner's library.
     const thumbs = $('.pm-thumbs', page), fileIn = $('[data-file]', page);
+    const durableMediaUrl = value => typeof value === 'string' && (/^https?:\/\//i.test(value) || /^\/api\/media\?id=[A-Za-z0-9_-]+$/i.test(value));
     function renderThumbs() {
       thumbs.hidden = !files.length;
-      thumbs.innerHTML = files.map((f, i) => `<div class="pm-th">${f.type.startsWith('image') ? `<img src="${f.url}" alt="">` : ic('image', 24)}<button type="button" data-rm="${i}" aria-label="Remove">${ic('x', 14, 2.6)}</button></div>`).join('');
+      thumbs.innerHTML = files.map((f, i) => `<div class="pm-th">${f.type && f.type.startsWith('image') ? `<img src="${U.esc(f.url)}" alt="">` : ic('image', 24)}<button type="button" data-rm="${i}" aria-label="Remove">${ic('x', 14, 2.6)}</button></div>`).join('');
+    }
+    async function chooseExistingMedia() {
+      const button = $('[data-existing]', page);
+      button.disabled = true;
+      try {
+        const result = await StrapAPI.call('GET', 'media');
+        if (!result.ok) throw new Error(result.msg || 'Your media library could not be loaded.');
+        const media = (result.media || []).filter(item => item && durableMediaUrl(item.url));
+        if (!media.length) return toast('No saved images yet. Upload an image first.');
+        const overlay = document.createElement('div');
+        overlay.className = 'pm-media-picker';
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.58);display:flex;align-items:center;justify-content:center;padding:16px;';
+        overlay.innerHTML = '<section role="dialog" aria-modal="true" aria-label="Choose an existing image" style="width:min(680px,100%);max-height:85vh;overflow:auto;background:#fff;color:#171717;border-radius:16px;padding:18px;box-shadow:0 24px 70px rgba(0,0,0,.25)"><header style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><strong style="font-size:16px">Your media library</strong><button type="button" data-media-close aria-label="Close" style="border:0;background:#f3f4f6;border-radius:8px;padding:8px 12px">Close</button></header><p style="font-size:12px;color:#6b7280;margin:0 0 14px">Choose an image already saved in your Strap account.</p><div data-media-grid style="display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px"></div></section>';
+        const grid = overlay.querySelector('[data-media-grid]');
+        grid.innerHTML = media.map((item, index) => '<button type="button" data-media-index="' + index + '" style="border:1px solid #e5e7eb;background:#fff;border-radius:10px;padding:7px;text-align:left;min-width:0"><img src="' + U.esc(item.url) + '" alt="" loading="lazy" style="display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:7px"><span style="display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:6px">' + U.esc(item.name || 'Product image') + '</span></button>').join('');
+        overlay.addEventListener('click', event => {
+          if (event.target === overlay || event.target.closest('[data-media-close]')) { overlay.remove(); return; }
+          const choice = event.target.closest('[data-media-index]');
+          if (!choice) return;
+          const item = media[Number(choice.dataset.mediaIndex)];
+          if (item && !files.some(file => file.url === item.url)) files.push({ name: item.name || 'Product image', type: item.mime || 'image/jpeg', url: item.url, file: null });
+          renderThumbs();
+          overlay.remove();
+        });
+        document.body.appendChild(overlay);
+      } catch (error) {
+        toast(error.message || 'Your media library could not be loaded.');
+      } finally { button.disabled = false; }
     }
     $('[data-upload]', page).addEventListener('click', () => fileIn.click());
-    $('[data-existing]', page).addEventListener('click', () => toast('Your media library is empty'));
-    fileIn.addEventListener('change', e => { [...e.target.files].forEach(f => files.push({ name: f.name, type: f.type || '', url: URL.createObjectURL(f), file: f })); renderThumbs(); fileIn.value = ''; });
+    $('[data-existing]', page).addEventListener('click', chooseExistingMedia);
+    fileIn.addEventListener('change', e => {
+      [...e.target.files].forEach(file => {
+        if (!/^image\//i.test(file.type || '')) { toast('Only image files can be saved to the product media library.'); return; }
+        files.push({ name: file.name, type: file.type || 'image/jpeg', url: URL.createObjectURL(file), file });
+      });
+      renderThumbs(); fileIn.value = '';
+    });
     thumbs.addEventListener('click', e => { const r = e.target.closest('[data-rm]'); if (r) { files.splice(+r.dataset.rm, 1); renderThumbs(); } });
     // chips, switches, stepper
     page.addEventListener('click', e => {
@@ -719,7 +756,9 @@ window.StrapProducts = (() => {
       const tags = (k, arr) => { const w = $(`[data-tags=${k}] .pm-tl2`, page); (arr || []).forEach(v => { const s = document.createElement('span'); s.className = 'pm-tag'; s.innerHTML = `<span>${esc(v)}</span><button type="button" data-rmtag aria-label="Remove ${esc(v)}">${ic('x', 12, 2.8)}</button>`; w.appendChild(s); }); };
       tags('collections', p.collections); tags('tags', p.tags);
       if (p.seo && (p.seo.title || p.seo.description)) $('[data-f=seo]', page).hidden = false;
-      files = (p.files || []).map(f => ({ ...f })); renderThumbs(); updSeo();
+      files = (Array.isArray(p.files) ? p.files : []).filter(f => f && durableMediaUrl(f.url)).map(f => ({ ...f, file: null }));
+      if (durableMediaUrl(p.image) && !files.some(f => f.url === p.image)) files.unshift({ name: p.title || 'Product image', type: 'image/jpeg', url: p.image, file: null });
+      renderThumbs(); updSeo();
       if (window.StrapPicker && typeof window.StrapPicker.sync === 'function') {
         try { window.StrapPicker.sync(page); } catch (err) { console.warn('[Strap products] Picker refresh failed:', err); }
       }
@@ -749,7 +788,7 @@ window.StrapProducts = (() => {
       const btn = $('[data-save]', page), idle = editing ? 'Save changes' : 'Save product'; btn.disabled = true; btn.textContent = 'Saving…';
       try {
         const saved = await api.saveProduct({ ...product, files: files.map(({ name, type, url }) => ({ name, type, url })), media: files.map(f => f.file).filter(Boolean) });
-        const rec = { ...saved, ...product, id: saved.id, image: saved.image || product.image || '', files: files.map(({ name, type, url }) => ({ name, type, url })) };
+        const rec = { ...product, ...saved, id: saved.id, image: saved.image || '', files: saved.files || [] };
         await api.persistProducts(editing ? items.map(x => String(x.id) === String(editing.id) ? rec : x) : [rec, ...items]);
         if (editing) { const i = items.findIndex(x => String(x.id) === String(editing.id)); if (i > -1) items[i] = rec; else items.unshift(rec); } else items.unshift(rec);
         renderAll(); closePage(); toast(editing ? 'Changes saved' : 'Product added');
