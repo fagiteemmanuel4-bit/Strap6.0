@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS public.store_enquiries (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  reference_code text NOT NULL UNIQUE DEFAULT ('ENQ-'||nextval('public.store_enquiries_reference_seq')::text),
  store_id uuid NOT NULL REFERENCES public.stores(id) ON DELETE RESTRICT,
- product_id uuid NOT NULL REFERENCES public.store_products(id) ON DELETE RESTRICT,
+ product_id uuid NOT NULL,
  product_name text NOT NULL, product_price numeric(14,2) NOT NULL CHECK(product_price>=0),
  quantity integer NOT NULL CHECK(quantity BETWEEN 1 AND 99),
  customer_name text NOT NULL CHECK(length(trim(customer_name)) BETWEEN 2 AND 120),
@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS public.store_enquiries (
  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
  merchant_note text NOT NULL DEFAULT ''
 );
+ALTER TABLE public.store_enquiries DROP CONSTRAINT IF EXISTS store_enquiries_product_id_fkey;
 CREATE INDEX IF NOT EXISTS store_enquiries_store_created_idx ON public.store_enquiries(store_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS store_enquiries_store_status_idx ON public.store_enquiries(store_id,status,created_at DESC);
 CREATE INDEX IF NOT EXISTS store_enquiries_customer_phone_idx ON public.store_enquiries(store_id,customer_phone);
