@@ -384,322 +384,38 @@ window.StrapPages = (() => {
     });
     return { onShow: draw };
   }
-  function online(root, ctx) {
-    const api = (m, p, b) => StrapAPI.call(m, p, b);
-    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const sleep = ms => new Promise(r => setTimeout(r, ms));
-    const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const P = {
-      sync: '<path d="M21 12a9 9 0 0 0-15.5-6.2L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15.5 6.2L21 16"/><path d="M16 16h5v5"/>',
-      copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
-      open: '<path d="M7 17 17 7M8 7h9v9"/>', check: '<path d="M20 6 9 17l-5-5"/>', chev: '<path d="m9 6 6 6-6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
-      store: '<path d="m3 9 1.5-5h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/>',
-      truck: '<path d="M14 18V6a2 2 0 0 0-2-2H3v13h2m9 0H9m10 0h2v-5l-3-4h-4"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
-      bank: '<path d="M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2 3 7h18z"/>'
-    };
-    const ic = (k, s = 20, w = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k]}</svg>`;
-    const slugify = v => String(v || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50);
-    const ini = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-    const BANKS = ['Access Bank', 'First Bank', 'GTBank', 'Kuda', 'Moniepoint', 'OPay', 'PalmPay', 'Sterling Bank', 'UBA', 'Union Bank', 'Wema Bank', 'Zenith Bank'];
-
-    let store = null, products = [], orders = [];
-    const cfg = () => (store && store.settings) || {};
-    const bank = () => cfg().bankTransfer || {};
-    const url = () => location.origin + '/store/' + encodeURIComponent(store.slug);
-    const live = () => store && store.status === 'published';
-    const toReview = () => orders.filter(o => o.payment_method === 'bank_transfer' && o.payment_status === 'pending');
-    const sold = () => orders.filter(o => o.payment_status === 'verified').reduce((a, o) => a + (+o.total || 0), 0);
-
-    /* ---------- bottom sheet (slides up, drag down or tap outside to close) ---------- */
-    let ov = null;
-    const onKey = e => { if (e.key === 'Escape') closeSheet(); };
-    function sheet(html) {
-      closeSheet(true);
-      ov = document.createElement('div'); ov.className = 'os-ov';
-      ov.innerHTML = '<div class="os-sh" role="dialog" aria-modal="true"><div class="os-grab"></div><div class="os-body">' + html + '</div></div>';
-      document.body.appendChild(ov); document.addEventListener('keydown', onKey);
-      const sh = ov.firstChild; let y0 = null, dy = 0;
-      ov.addEventListener('click', e => { if (e.target === ov) closeSheet(); });
-      const grab = sh.querySelector('.os-grab');
-      grab.addEventListener('pointerdown', e => { y0 = e.clientY; grab.setPointerCapture(e.pointerId); sh.style.animation = 'none'; sh.style.transition = 'none'; });
-      grab.addEventListener('pointermove', e => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); sh.style.transform = 'translateY(' + dy + 'px)'; });
-      grab.addEventListener('pointerup', () => { if (y0 == null) return; y0 = null; if (dy > 90) closeSheet(); else { sh.style.transition = 'transform .25s'; sh.style.transform = ''; } dy = 0; });
-      return ov.querySelector('.os-body');
-    }
-    function closeSheet(now) {
-      if (!ov) return; const o = ov; ov = null; document.removeEventListener('keydown', onKey);
-      if (now || reduced()) o.remove(); else { o.classList.add('out'); setTimeout(() => o.remove(), 300); }
-    }
-    const setBody = html => { if (ov) ov.querySelector('.os-body').innerHTML = html; return ov && ov.querySelector('.os-body'); };
-
-    /* ---------- small helpers ---------- */
-    function countTo(el, to, ms = 900) {
-      if (!el) return; if (reduced()) { el.textContent = to; return; }
-      const t0 = performance.now(), step = t => { const p = Math.min(1, (t - t0) / ms); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); };
-      requestAnimationFrame(step);
-    }
-    const field = (label, name, val, ph, type = 'text') => `<label class="os-f"><span>${label}</span><input class="os-in" name="${name}" type="${type}" value="${esc(val)}" placeholder="${esc(ph || '')}" autocomplete="off"></label>`;
-    const area = (label, name, val, ph) => `<label class="os-f"><span>${label}</span><textarea class="os-in" name="${name}" placeholder="${esc(ph || '')}">${esc(val)}</textarea></label>`;
-    const val = (el, n) => { const i = el.querySelector('[name="' + n + '"]'); return i ? i.value.trim() : ''; };
-    async function copyLink() {
-      try { await navigator.clipboard.writeText(url()); } catch (e) { const t = document.createElement('textarea'); t.value = url(); document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (_) {} t.remove(); }
-      ctx.toast('Store link copied');
-    }
-
-    /* ---------- save store (name, slug, settings, publish state) ---------- */
-    async function saveStore(patch = {}, status) {
-      const s = Object.assign({}, cfg(), patch.settings || {});
-      const r = await api('POST', 'storefront', { name: patch.name || store.name, slug: patch.slug || store.slug, currency: store.currency || 'NGN', settings: s, status: status || store.status || 'draft' });
-      if (!r.ok) { ctx.toast(r.msg || 'Could not save. Try again.'); return false; }
-      store = r.store || Object.assign({}, store, { settings: s }); return true;
-    }
-
-    /* ---------- load + page ---------- */
-    async function load() {
-      root.innerHTML = head('store', 'Online store') + '<div class="os"><div class="os-sk" style="height:250px;margin-top:6px"></div><div class="os-sk" style="height:84px;margin-top:14px"></div><div class="os-sk" style="height:140px;margin-top:14px"></div></div>';
-      try {
-        const r = await api('GET', 'storefront');
-        if (!r.ok) return fail(r.msg);
-        store = r.store; if (!store) return drawSetup();
-        const [p, o] = await Promise.all([api('GET', 'storefront/products'), api('GET', 'storefront/orders')]);
-        products = p.ok ? p.products || [] : []; orders = o.ok ? o.orders || [] : [];
-        draw();
-      } catch (e) { fail(e.message); }
-    }
-    function fail(m) { root.innerHTML = head('store', 'Online store') + '<div class="os"><div class="os-card os-empty"><b>Could not load your store</b>' + esc(m || 'Check your connection.') + '<button class="os-btn" data-retry>Try again</button></div></div>'; }
-
-    function drawSetup() {
-      const nm = ctx.store.bizname || '';
-      root.innerHTML = head('store', 'Online store') + `<div class="os"><section class="os-setup os-enter"><h2>Open your online store in a minute</h2>
-        <p>Customers get a link they can open on any phone. You get their orders right here.</p>
-        <div class="os-perks"><span>Bank transfer</span><span>Pay on delivery</span><span>Shareable link</span></div>
-        ${field('Store name', 'name', nm, 'e.g. Amaka Fashion House')}
-        <label class="os-f"><span>Store link</span><div class="os-pre">strap.store/<input class="os-in" name="slug" value="${esc(slugify(nm))}" placeholder="amaka-fashion"></div></label>
-        <button class="os-btn lem" data-create>Create my store</button></section></div>`;
-      const n = root.querySelector('[name=name]'), s = root.querySelector('[name=slug]');
-      n.addEventListener('input', () => { if (!s.dataset.e) s.value = slugify(n.value); });
-      s.addEventListener('input', () => { s.dataset.e = 1; });
-    }
-    async function create(btn) {
-      const name = val(root, 'name'), slug = slugify(val(root, 'slug') || name);
-      if (name.length < 2) return ctx.toast('Enter your store name.');
-      if (slug.length < 3) return ctx.toast('Your store link needs at least 3 characters.');
-      btn.disabled = true; btn.textContent = 'Creating…';
-      const r = await api('POST', 'storefront', { name, slug, currency: ctx.store.currency || 'NGN', settings: { deliveryFee: 0 }, status: 'draft' });
-      if (!r.ok) { btn.disabled = false; btn.textContent = 'Create my store'; return ctx.toast(r.msg || 'Could not create your store.'); }
-      store = r.store; await load(); syncFlow();
-    }
-
-    function draw() {
-      const rev = toReview(), shown = products.filter(p => p.visible).length;
-      const top = products.slice(0, 4);
-      root.innerHTML = head('store', 'Online store') + `<div class="os">
-        <section class="os-hero os-enter">
-          <div class="os-top"><div class="os-name">${esc(store.name)}</div><span class="os-pill ${live() ? 'on' : ''}"><i></i>${live() ? 'Live' : 'Draft'}</span></div>
-          <div class="os-url"><span><b>${esc(location.host)}/store/</b>${esc(store.slug)}</span><button class="os-mini" data-copy>${ic('copy', 16, 2.2)}Copy</button></div>
-          <div class="os-live"><div>${live() ? 'Store is open' : 'Store is hidden'}<small>${live() ? 'Customers can browse and order' : 'Turn on when you are ready'}</small></div>
-            <button class="os-sw" role="switch" aria-label="Publish store" aria-checked="${live()}" data-pub></button></div>
-        </section>
-
-        <button class="os-sync os-enter" style="--i:1" data-sync><span class="ico">${ic('sync', 26, 2.2)}</span><span><b>Sync all products</b><small>${products.length ? shown + ' of ' + products.length + ' showing on your store' : 'Bring your Strap products to your store'}</small></span><span class="go">${ic('chev', 22, 2.4)}</span></button>
-
-        <div class="os-stats os-enter" style="--i:2">
-          <div class="os-stat"><b data-n="${shown}">0</b><span>Products live</span></div>
-          <div class="os-stat ${rev.length ? 'hot' : ''}"><b data-n="${rev.length}">0</b><span>To review</span></div>
-          <div class="os-stat"><b>${esc(ctx.money(sold()))}</b><span>Paid orders</span></div>
-        </div>
-
-        ${rev.length ? `<h2 class="os-sec">Check these payments<button data-orders>All orders</button></h2><div class="os-card os-enter" style="--i:3" id="os-rev">${rev.slice(0, 5).map(orderRow).join('')}</div>` : ''}
-
-        <h2 class="os-sec">Products<button data-prods>${products.length ? 'Choose products' : ''}</button></h2>
-        <div class="os-card os-enter" style="--i:4">${top.length ? top.map(prodRow).join('') + (products.length > 4 ? `<button class="os-row" data-prods><span class="os-tx"><b>See all ${products.length} products</b></span>${ic('chev', 18)}</button>` : '') : '<div class="os-empty"><b>No products yet</b>Tap Sync all products above and they will show up here.</div>'}</div>
-
-        <h2 class="os-sec">Store settings</h2>
-        <div class="os-card os-enter" style="--i:5">
-          <button class="os-row" data-set="details"><span class="os-ico">${ic('store', 20)}</span><span class="os-tx"><b>Store details</b><small>Name, link, description</small></span>${ic('chev', 18)}</button>
-          <button class="os-row" data-set="delivery"><span class="os-ico">${ic('truck', 20)}</span><span class="os-tx"><b>Contact and delivery</b><small>${esc(cfg().phone || 'Phone, address, delivery fee')}</small></span>${ic('chev', 18)}</button>
-          <button class="os-row" data-set="bank"><span class="os-ico">${ic('bank', 20)}</span><span class="os-tx"><b>Bank transfer</b><small>${bank().accountNumber ? esc(bank().bankName + ' · ' + bank().accountNumber) : 'Add account so buyers can pay by transfer'}</small></span>${ic('chev', 18)}</button>
-        </div></div>`;
-      root.querySelectorAll('[data-n]').forEach(el => countTo(el, +el.dataset.n));
-    }
-    const prodRow = p => `<div class="os-row"><span class="os-thumb">${p.image_url ? `<img src="${esc(p.image_url)}" alt="" loading="lazy" onerror="this.remove()">` : esc(ini(p.title))}</span><span class="os-tx"><b>${esc(p.title)}</b><small>${esc(ctx.money(p.price))}</small></span><button class="os-sw sm" role="switch" aria-label="Show ${esc(p.title)}" aria-checked="${!!p.visible}" data-vis="${esc(p.id)}"></button></div>`;
-    const orderRow = o => `<button class="os-row" data-order="${esc(o.id)}"><span class="os-thumb">${esc(ini(o.buyer_name))}</span><span class="os-tx"><b>${esc(o.buyer_name)}</b><small>${esc(o.order_number || '')} · proof ${o.proof_url ? 'uploaded' : 'missing'}</small></span><span class="os-amt">${esc(ctx.money(o.total))}</span></button>`;
-
-    /* ---------- the one-tap sync flow ---------- */
-    async function syncFlow() {
-      const before = new Set(products.map(p => String(p.id)));
-      sheet('');
-      setBody(`<div class="os-sy"><div class="os-ring spin"><svg viewBox="0 0 104 104"><circle class="bg" cx="52" cy="52" r="46"/><circle class="fg" cx="52" cy="52" r="46"/></svg></div><h3>Syncing your products</h3><p>Pulling everything from your Strap inventory. Keep this open for a moment.</p></div>`);
-      let r; const t0 = Date.now();
-      try { r = await api('POST', 'storefront/products', {}); } catch (e) { r = { ok: false, msg: e.message }; }
-      await sleep(Math.max(0, 1300 - (Date.now() - t0)));
-      if (!ov) return;
-      if (!r.ok) return setBody(`<div class="os-sy"><h3>Could not sync</h3><p>${esc(r.msg || 'Something went wrong.')}</p></div><button class="os-btn" data-sync-again>Try again</button>`);
-      products = r.products || []; const fresh = products.filter(p => !before.has(String(p.id))).length, hidden = products.filter(p => !p.visible).length;
-      setBody(`<div class="os-sy"><div class="os-ring"><svg viewBox="0 0 104 104"><circle class="bg" cx="52" cy="52" r="46"/><circle class="fg" cx="52" cy="52" r="46"/></svg><div class="mid pop">${ic('check', 38, 2.6)}</div></div>
-        <div class="os-big" data-n="${products.length}">0</div><h3 style="margin-top:6px">${products.length === 1 ? 'product' : 'products'} synced</h3>
-        <p>${products.length ? (fresh ? fresh + ' new. ' : 'Everything is up to date. ') + (hidden ? hidden + ' not showing to customers yet.' : 'All of them are showing on your store.') : 'Add products in Strap first, then sync again.'}</p></div>
-        ${hidden ? '<button class="os-btn lem" data-show-all>Show all on my store</button>' : ''}
-        ${products.length ? '<button class="os-btn alt" data-prods-from-sheet>Choose which to show</button>' : '<button class="os-btn" data-go-products>Go to products</button>'}`);
-      countTo(ov.querySelector('[data-n]'), products.length);
-      draw();
-    }
-    async function setVisible(ids, on) {
-      const list = products.filter(p => ids.includes(String(p.id)) && !!p.visible !== on); let fail = 0;
-      for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(async p => {
-        const r = await api('PATCH', 'storefront/products/update', { id: p.id, visible: on }); if (r.ok) p.visible = on; else fail++;
-      }));
-      return fail;
-    }
-
-    /* ---------- products sheet ---------- */
-    function prodsSheet(q = '') {
-      const l = products.filter(p => p.title.toLowerCase().includes(q.toLowerCase()));
-      const b = ov ? setBody('') : sheet('');
-      b.innerHTML = `<h3>Choose products</h3><p>Turn on what customers should see.</p>
-        <input class="os-in" style="margin-top:14px" data-q placeholder="Search products" value="${esc(q)}">
-        <div class="os-chips"><button class="os-chip" data-all="1">Show all</button><button class="os-chip" data-all="0">Hide all</button></div>
-        <div class="os-card">${l.length ? l.map(prodRow).join('') : '<div class="os-empty">No products match.</div>'}</div>`;
-      const i = b.querySelector('[data-q]'); i.focus(); i.setSelectionRange(q.length, q.length);
-    }
-
-    /* ---------- order sheet ---------- */
-    function orderSheet(o) {
-      const items = Array.isArray(o.items_snapshot) ? o.items_snapshot : [];
-      sheet(`<h3>${esc(o.buyer_name)}</h3><p>${esc(o.order_number || '')} · ${esc(ctx.money(o.total))}</p>
-        ${o.proof_url ? `<div class="os-proof"><img src="${esc(o.proof_url)}" alt="Payment proof" onerror="this.remove()"><a href="${esc(o.proof_url)}" target="_blank" rel="noopener">Open original ${ic('open', 14)}</a></div>` : '<div class="os-kv"><div><span>No proof uploaded yet</span></div></div>'}
-        <div class="os-kv"><div><span>Sender</span><b>${esc(o.sender_name || 'Not given')}</b></div><div><span>Reference</span><b>${esc(o.transfer_reference || 'Not given')}</b></div><div><span>Phone</span><b>${esc(o.buyer_phone || '')}</b></div>
-        ${items.length ? `<div><span>Items</span><b>${items.map(i => esc((i.qty || 1) + ' × ' + (i.title || i.name || 'Item'))).join('<br>')}</b></div>` : ''}</div>
-        <button class="os-btn lem" data-act="verify" data-id="${esc(o.id)}">Money received · Confirm order</button>
-        <label class="os-f"><span>Not right? Tell the buyer why</span><input class="os-in" name="reason" placeholder="e.g. Amount is too low"></label>
-        <button class="os-btn danger" data-act="request_reupload" data-id="${esc(o.id)}">Ask to re-upload proof</button>`);
-    }
-    async function orderAct(btn) {
-      const id = btn.dataset.id, extra = btn.dataset.act === 'request_reupload' ? { reason: val(ov, 'reason') || 'Please upload a clearer proof of payment.' } : {};
-      btn.disabled = true;
-      const r = await api('PATCH', 'storefront/order/update', Object.assign({ id, action: btn.dataset.act }, extra));
-      if (!r.ok) { btn.disabled = false; return ctx.toast(r.msg || 'Could not update order.'); }
-      const o = orders.find(x => String(x.id) === String(id)); if (o) Object.assign(o, r.order || {});
-      closeSheet(); const row = root.querySelector('[data-order="' + id + '"]'); if (row) row.classList.add('gone');
-      ctx.toast(btn.dataset.act === 'verify' ? 'Order confirmed' : 'Buyer asked to re-upload'); setTimeout(draw, 480);
-    }
-
-    /* ---------- settings sheets ---------- */
-    function settingsSheet(kind) {
-      const c = cfg(), b = bank();
-      const body = {
-        details: `<h3>Store details</h3>${field('Store name', 'name', store.name)}<label class="os-f"><span>Store link</span><div class="os-pre">strap.store/<input class="os-in" name="slug" value="${esc(store.slug)}"></div></label>${area('About your store', 'description', c.description, 'What do you sell?')}${area('Announcement', 'announcement', c.announcement, 'Optional note shown to shoppers')}`,
-        delivery: `<h3>Contact and delivery</h3>${field('Phone', 'phone', c.phone, '+234…', 'tel')}${field('Email', 'email', c.email, 'you@example.com', 'email')}${field('Business address', 'address', c.address, 'Pickup or business address')}${field('Delivery fee', 'deliveryFee', c.deliveryFee || 0, '0', 'number')}`,
-        bank: `<h3>Bank transfer</h3><p>Buyers see these details at checkout, pay, then upload proof. You confirm every payment yourself.</p><div class="os-f"><span>Bank</span><div class="os-dd" id="os-dd"><button type="button" aria-haspopup="listbox"><span>${esc(b.bankName || 'Choose bank')}</span>${ic('down', 18)}</button></div></div>${field('Account number', 'accountNumber', b.accountNumber, '10 digits', 'tel')}${field('Account name', 'accountName', b.accountName)}${field('Note to buyers', 'bankInstructions', b.instructions, 'e.g. Use your order number as narration')}`
-      }[kind];
-      const sh = sheet(body + '<button class="os-btn" data-save-set>Save</button>');
-      let pick = b.bankName || '';
-      const dd = sh.querySelector('#os-dd');
-      if (dd) dd.addEventListener('click', e => {
-        const li = e.target.closest('li'), btn = dd.firstChild;
-        if (li) { pick = li.textContent; btn.firstChild.textContent = pick; dd.classList.remove('open'); dd.querySelector('ul').remove(); return; }
-        if (!e.target.closest('button')) return;
-        if (dd.classList.contains('open')) { dd.classList.remove('open'); dd.querySelector('ul').remove(); return; }
-        dd.classList.add('open'); const ul = document.createElement('ul'); ul.setAttribute('role', 'listbox');
-        ul.innerHTML = BANKS.map(n => `<li role="option" aria-selected="${n === pick}">${esc(n)}</li>`).join(''); dd.appendChild(ul);
-      });
-      sh.querySelector('[data-save-set]').addEventListener('click', async e => {
-        const btn = e.currentTarget, v = n => val(sh, n); let patch = {};
-        if (kind === 'details') { const name = v('name'), slug = slugify(v('slug')); if (name.length < 2 || slug.length < 3) return ctx.toast('Check the store name and link.'); patch = { name, slug, settings: { description: v('description'), announcement: v('announcement') } }; }
-        if (kind === 'delivery') { if (v('email') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('email'))) return ctx.toast('Enter a valid email.'); patch = { settings: { phone: v('phone'), email: v('email'), address: v('address'), deliveryFee: Number(v('deliveryFee')) || 0 } }; }
-        if (kind === 'bank') { if (!pick || v('accountNumber').replace(/\D/g, '').length !== 10 || !v('accountName')) return ctx.toast('Choose a bank and enter a 10-digit account number and name.'); patch = { settings: { bankTransfer: { bankName: pick, accountNumber: v('accountNumber').replace(/\D/g, ''), accountName: v('accountName'), instructions: v('bankInstructions') } } }; }
-        btn.disabled = true; btn.textContent = 'Saving…';
-        if (await saveStore(patch)) { closeSheet(); ctx.toast('Saved'); draw(); } else { btn.disabled = false; btn.textContent = 'Save'; }
-      });
-    }
-
-    /* ---------- events ---------- */
-    root.addEventListener('click', async e => {
-      const t = s => e.target.closest(s);
-      if (t('[data-retry]')) return load();
-      if (t('[data-create]')) return create(t('[data-create]'));
-      if (t('[data-copy]')) return copyLink();
-      if (t('[data-sync]')) return syncFlow();
-      if (t('[data-prods]')) return prodsSheet();
-      if (t('[data-orders]')) return ctx.go('orders');
-      if (t('[data-order]')) { const o = orders.find(x => String(x.id) === t('[data-order]').dataset.order); return o && orderSheet(o); }
-      if (t('[data-set]')) return settingsSheet(t('[data-set]').dataset.set);
-      const pub = t('[data-pub]');
-      if (pub) {
-        pub.setAttribute('aria-checked', String(!live())); const next = live() ? 'draft' : 'published';
-        if (next === 'published' && !products.some(p => p.visible)) ctx.toast('Tip: sync and show some products so buyers see something.');
-        if (await saveStore({}, next)) { ctx.toast(next === 'published' ? 'Your store is live' : 'Store hidden from customers'); draw(); } else draw();
-      }
-    });
-    /* product switches + sheet actions are shared by the page and by sheets, so listen on document for the sheet */
-    async function onVis(sw) {
-      const id = sw.dataset.vis, p = products.find(x => String(x.id) === id), on = sw.getAttribute('aria-checked') !== 'true';
-      sw.setAttribute('aria-checked', String(on)); sw.disabled = true;
-      const r = await api('PATCH', 'storefront/products/update', { id, visible: on }); sw.disabled = false;
-      if (!r.ok) { sw.setAttribute('aria-checked', String(!on)); return ctx.toast(r.msg || 'Could not update.'); }
-      p.visible = on; const n = root.querySelector('.os-stat b'); if (n) n.textContent = products.filter(x => x.visible).length;
-    }
-    root.addEventListener('click', e => { const sw = e.target.closest('[data-vis]'); if (sw) onVis(sw); });
-    document.addEventListener('click', async e => {
-      if (!ov || !ov.contains(e.target)) return; const t = s => e.target.closest(s);
-      if (t('[data-vis]')) return onVis(t('[data-vis]'));
-      if (t('[data-sync-again]')) return syncFlow();
-      if (t('[data-prods-from-sheet]')) return prodsSheet();
-      if (t('[data-go-products]')) { closeSheet(); return ctx.go('products'); }
-      if (t('[data-act]')) return orderAct(t('[data-act]'));
-      if (t('[data-show-all]')) { const b = t('[data-show-all]'); b.disabled = true; b.textContent = 'Publishing…'; const f = await setVisible(products.map(p => String(p.id)), true); closeSheet(); ctx.toast(f ? f + ' could not be shown' : 'All products are live'); return draw(); }
-      if (t('[data-all]')) { const on = t('[data-all]').dataset.all === '1'; await setVisible(products.map(p => String(p.id)), on); prodsSheet(ov.querySelector('[data-q]').value); return draw(); }
-    });
-    document.addEventListener('input', e => { if (ov && e.target.matches('[data-q]')) prodsSheet(e.target.value); });
-
-    load();
-    return { onShow: load };
-  }
-
+  function online(root,ctx){
+ const api=(m,p,b)=>StrapAPI.call(m,p,b),esc=U.esc;let store=null,products=[];
+ const slugify=v=>String(v||'').toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50);
+ const settings=()=>store?.settings||{},link=()=>location.origin+'/s/'+encodeURIComponent(store.slug);
+ async function load(){root.innerHTML=head('store','Online store')+'<section class="pg-empty">Loading shop settings…</section>';try{const r=await api('GET','storefront');if(!r.ok)throw Error(r.msg||'Could not load shop settings');store=r.store;if(store){const p=await api('GET','storefront/products');products=p.ok?p.products||[]:[]}draw();}catch(e){root.innerHTML=head('store','Online store')+'<section class="pg-empty"><h2>Could not load online store</h2><p>'+esc(e.message)+'</p><button class="pm-add" data-retry>Try again</button></section>';}}
+ function draw(){const s=settings();root.innerHTML=head('store','Online store')+'<section class="enq-store-settings">'+(store?'<div class="enq-store-top"><b>'+esc(store.name)+'</b><span class="enq-status '+(store.status==='published'?'is-new':'')+'">'+(store.status==='published'?'On':'Off')+'</span></div>':'<h2>Set up your WhatsApp shop</h2><p>Customers browse products and send order requests through WhatsApp.</p>')+'<label class="pm-fl"><span>Shop name</span><input data-field="name" value="'+esc(store?.name||ctx.store.bizname||'')+'" maxlength="100"></label><label class="pm-fl"><span>Shop link</span><input data-field="slug" value="'+esc(store?.slug||slugify(ctx.store.bizname))+'" maxlength="50"></label><label class="pm-fl"><span>WhatsApp number (international format)</span><input data-field="whatsappNumber" type="tel" placeholder="+2348012345678" value="'+esc(s.whatsappNumber||'')+'"></label><label class="pm-fl"><span>About</span><textarea data-field="about" rows="3" maxlength="500">'+esc(s.about||'')+'</textarea></label><label class="pm-fl"><span>Address</span><textarea data-field="address" rows="2" maxlength="300">'+esc(s.address||'')+'</textarea></label><div class="enq-actions"><button class="pm-add" data-save>Save settings</button><button class="pm-imp" data-toggle>'+((store?.status==='published')?'Turn shop off':'Turn shop on')+'</button></div>'+(store?'<div class="enq-actions"><button class="pm-imp" data-copy>Copy shop link</button><button class="pm-imp" data-share>Share shop</button></div>':'')+'<h3>Products</h3><p>Sync products from Strap, then choose which ones appear in your shop.</p><button class="pm-add" data-sync>Sync products to online store</button><div class="enq-products">'+products.map(p=>'<label class="enq-product"><span>'+esc(p.title)+'<small>'+ctx.money(p.price)+'</small></span><input type="checkbox" data-visible="'+esc(p.id)+'" '+(p.visible?'checked':'')+'></label>').join('')+'</div></section>';}
+ async function save(status){const name=root.querySelector('[data-field=name]').value.trim(),slug=slugify(root.querySelector('[data-field=slug]').value||name),wa=root.querySelector('[data-field=whatsappNumber]').value.trim();if(name.length<2||slug.length<3)return ctx.toast('Enter a valid shop name and link.');if(wa&&!/^\\+[1-9]\\d{7,14}$/.test(wa))return ctx.toast('Use international format, e.g. +2348012345678.');const patch={name,slug,currency:store?.currency||ctx.store.currency||'NGN',status:status||store?.status||'draft',settings:{...settings(),whatsappNumber:wa,about:root.querySelector('[data-field=about]').value.trim(),address:root.querySelector('[data-field=address]').value.trim()}};const r=await api(store?'PATCH':'POST','storefront',patch);if(!r.ok)return ctx.toast(r.msg||'Could not save settings.');store=r.store;ctx.toast('Shop settings saved');draw();}
+ root.addEventListener('click',async e=>{if(e.target.closest('[data-retry]'))return load();if(e.target.closest('[data-save]'))return save();if(e.target.closest('[data-toggle]'))return save(store?.status==='published'?'paused':'published');if(e.target.closest('[data-copy]')){try{await navigator.clipboard.writeText(link());ctx.toast('Shop link copied');}catch{ctx.toast(link());}return;}if(e.target.closest('[data-share]')){if(navigator.share)await navigator.share({title:store.name,url:link()});else{try{await navigator.clipboard.writeText(link());ctx.toast('Shop link copied');}catch{ctx.toast('Sharing is not available.');}}return;}if(e.target.closest('[data-sync]')){const r=await api('POST','storefront/products',{});if(!r.ok)return ctx.toast(r.msg||'Product sync failed');products=r.products||[];ctx.toast((r.synced||0)+' products synced');draw();}});
+ root.addEventListener('change',async e=>{const b=e.target.closest('[data-visible]');if(!b)return;const r=await api('PATCH','storefront/products/update',{id:b.dataset.visible,visible:b.checked});if(!r.ok){b.checked=!b.checked;return ctx.toast(r.msg||'Could not update product.');}const p=products.find(x=>x.id===b.dataset.visible);if(p)p.visible=b.checked;});
+ load();return{onShow:load};
+}
   const soon = (ic, t, ill, h, p) => (root, ctx) => {
     root.innerHTML = head(ic, t) + empty(ill, h, p, `<button type="button" class="pm-add" data-n>Notify me</button>`);
     $('[data-n]', root).addEventListener('click', e => { e.currentTarget.textContent = 'You’re on the list'; e.currentTarget.disabled = true; ctx.toast('We’ll let you know when it’s ready'); });
   };
   const activity = soon('clock', 'Activity log', 'activity', 'Activity log is coming soon', 'Soon you’ll see who did what in your store, from sales to stock changes.');
   const devices = soon('phone', 'Devices & printers', 'devices', 'Devices and printers are coming soon', 'Soon you’ll connect receipt printers and scanners and manage signed-in devices.');
-  function orders(root,ctx) {
-    let rows=[],selected=null,loading=false;
-    const req=(method,path,body)=>StrapAPI.call(method,path,body);
-    const statusLabel=s=>String(s||'pending').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
-    async function load(){
-      root.innerHTML=head('receipt','Orders')+'<section class="sf-admin-loading">Loading online orders…</section>';
-      const r=await req('GET','storefront/orders');
-      if(!r.ok){root.innerHTML=head('receipt','Orders')+'<section class="sf-admin-error">'+esc(r.msg||'Create your online store first.')+'</section>';return;}
-      rows=r.orders||[];draw();
-    }
-    function detail(o){
-      const items=Array.isArray(o.items_snapshot)?o.items_snapshot:[];
-      const proof=o.proof_url?'<div class="sf-order-proof"><b>Payment proof</b><a href="'+esc(o.proof_url)+'" target="_blank" rel="noopener">Open original file ↗</a>'+(String(o.proof_media_id||'')&&items.length>=0?'<img src="'+esc(o.proof_url)+'" alt="Uploaded bank transfer proof" loading="lazy" onerror="this.hidden=true">':'')+'</div>':'<p class="sf-admin-help">No proof file uploaded. Sender details: '+esc(o.sender_name||'Not provided')+' · Reference: '+esc(o.transfer_reference||'Not provided')+'</p>';
-      return '<section class="sf-order-detail"><div class="sf-order-columns"><div><h4>Buyer</h4><p>'+esc(o.buyer_name)+'<br>'+esc(o.buyer_phone)+'<br>'+esc(o.buyer_email||'')+'</p><h4>Delivery</h4><p>'+esc(o.delivery_address)+'<br>'+esc([o.delivery_city,o.delivery_region].filter(Boolean).join(', '))+'<br>'+esc(o.delivery_note||'')+'</p></div><div><h4>Items</h4>'+items.map(i=>'<p>'+esc(i.title)+' × '+Number(i.quantity||1)+' — '+ctx.money(i.line_total)+'</p>').join('')+'<b>Total: '+ctx.money(o.total)+'</b></div></div>'+
-        (o.payment_method==='bank_transfer'?proof+'<p><b>Sender:</b> '+esc(o.sender_name||'Not provided')+' · <b>Reference:</b> '+esc(o.transfer_reference||'Not provided')+'</p><p>'+esc(o.payment_note||'')+'</p>':'<p class="sf-admin-help">Pay on Delivery — no upfront payment proof required.</p>')+
-        (o.rejection_reason?'<p class="sf-order-reason"><b>Payment flagged:</b> '+esc(o.rejection_reason)+'</p>':'')+
-        '<label class="sf-admin-field"><span>Seller note</span><textarea data-note rows="2">'+esc(o.seller_note||'')+'</textarea></label><button type="button" class="pm-imp" data-note-save="'+esc(o.id)+'">Save note</button>'+
-        (o.payment_method==='bank_transfer'&&o.payment_status!=='verified'?'<div class="sf-admin-actions"><button class="pm-add" type="button" data-order-action="verify" data-id="'+esc(o.id)+'">Payment Verified · Confirm Order</button><button class="pm-imp" type="button" data-order-action="request_reupload" data-id="'+esc(o.id)+'">Request re-upload</button><button class="pm-imp danger" type="button" data-order-action="reject" data-id="'+esc(o.id)+'">Payment Rejected</button></div>':'')+
-        '<label class="sf-admin-field"><span>Fulfillment status</span><select data-fulfillment="'+esc(o.id)+'">'+['pending','confirmed','processing','shipped','delivered','cancelled'].map(s=>'<option value="'+s+'" '+(o.fulfillment_status===s?'selected':'')+'>'+statusLabel(s)+'</option>').join('')+'</select></label></section>';
-    }
-    function draw(){
-      root.innerHTML=head('receipt','Orders')+'<section class="sf-orders-head"><div><h2>Online orders</h2><p>Bank transfers are verified manually. Pay on Delivery orders need no payment proof.</p></div><button type="button" class="pm-imp" data-refresh>Refresh</button></section>'+
-        (rows.length?'<div class="sf-order-list">'+rows.map(o=>'<article class="sf-order-card '+(selected===o.id?'is-open':'')+'" data-order-card="'+esc(o.id)+'"><button type="button" class="sf-order-summary" data-order="'+esc(o.id)+'"><span><b>#'+o.order_number+' · '+esc(o.buyer_name)+'</b><small>'+new Date(o.created_at).toLocaleString()+' · '+esc(o.payment_method==='bank_transfer'?'Bank Transfer':'Pay on Delivery')+'</small></span><span class="sf-order-total">'+ctx.money(o.total)+'<small>'+statusLabel(o.payment_status)+' · '+statusLabel(o.fulfillment_status)+'</small></span></button>'+(selected===o.id?detail(o):'')+'</article>').join('')+'</div>':'<section class="sf-admin-empty"><h3>No online orders yet</h3><p>Orders placed through your published storefront will appear here.</p></section>');
-    }
-    async function update(id,action,extra={}){
-      const r=await req('PATCH','storefront/order/update',{id,action,...extra});
-      if(!r.ok){ctx.toast(r.msg||'Could not update order.');return;}
-      ctx.toast(action==='verify'?'Payment verified and order confirmed':action==='reject'?'Payment rejected':'Order updated');await load();
-    }
-    root.addEventListener('click',async e=>{
-      if(e.target.closest('[data-refresh]'))return load();
-      const open=e.target.closest('[data-order]');if(open){selected=selected===open.dataset.order?null:open.dataset.order;draw();return;}
-      const action=e.target.closest('[data-order-action]');if(action){let reason='';if(action.dataset.orderAction!=='verify')reason=prompt(action.dataset.orderAction==='request_reupload'?'Tell the buyer what to re-upload:':'Why are you rejecting this payment?')||'';if(action.dataset.orderAction!=='verify'&&!reason.trim())return ctx.toast('Add a reason so the buyer knows what to fix.');return update(action.dataset.id,action.dataset.orderAction,{reason});}
-      const note=e.target.closest('[data-note-save]');if(note){const area=root.querySelector('[data-note]');return update(note.dataset.noteSave,'note',{seller_note:area?area.value:''});}
-    });
-    root.addEventListener('change',e=>{const s=e.target.closest('[data-fulfillment]');if(s)update(s.dataset.fulfillment,'status',{fulfillment_status:s.value});});
-    load();return {onShow:load};
-  }
+  function orders(root,ctx){
+ let rows=[],filter='all',query='';
+ const req=(m,p,b)=>StrapAPI.call(m,p,b),esc=U.esc;
+ const ago=t=>{const n=Math.max(0,Date.now()-new Date(t).getTime())/1000;if(n<60)return Math.floor(n)+' sec ago';if(n<3600)return Math.floor(n/60)+' min ago';if(n<86400)return Math.floor(n/3600)+' hr ago';return Math.floor(n/86400)+' days ago';};
+ const money=n=>ctx.money(Number(n)||0);
+ async function load(){root.innerHTML=head('inbox','Enquiries')+'<section class="pg-empty">Loading enquiries…</section>';try{const r=await req('GET','storefront/enquiries');if(!r.ok)throw Error(r.msg||'Could not load enquiries.');rows=r.enquiries||[];draw();}catch(e){root.innerHTML=head('inbox','Enquiries')+'<section class="pg-empty"><h2>Could not load enquiries</h2><p>'+esc(e.message)+'</p><button class="pm-add" data-refresh>Try again</button></section>';}}
+ function filtered(){return rows.filter(x=>(filter==='all'||x.status===filter)&&(!query||[x.reference_code,x.customer_name,x.customer_phone].some(v=>String(v||'').toLowerCase().includes(query.toLowerCase()))));}
+ function draw(){const list=filtered(),fresh=rows.filter(x=>x.status==='New').length;root.innerHTML=head('inbox','Enquiries',fresh?'<span class="enq-count">'+fresh+'</span>':'')+'<section class="enq-tools"><input type="search" data-search placeholder="Search name, phone or reference" value="'+esc(query)+'" aria-label="Search enquiries"><select data-filter aria-label="Filter by status"><option value="all">All statuses</option>'+['New','Contacted','Completed','Cancelled'].map(s=>'<option value="'+s+'" '+(filter===s?'selected':'')+'>'+s+'</option>').join('')+'</select></section>'+(list.length?'<div class="enq-list">'+list.map(x=>'<button type="button" class="enq-row" data-open="'+esc(x.id)+'"><span class="enq-row-main"><b>'+esc(x.reference_code)+' · '+esc(x.customer_name)+'</b><small>'+esc(x.product_name)+' × '+x.quantity+' · '+ago(x.created_at)+'</small></span><span class="enq-row-end"><b>'+money(Number(x.product_price)*Number(x.quantity))+'</b><small class="enq-status '+(x.status==='New'?'is-new':'')+'">'+esc(x.status)+'</small></span></button>').join('')+'</div>':'<section class="pg-empty"><h2>'+(rows.length?'No matching enquiries':'No enquiries yet')+'</h2><p>'+(rows.length?'Try another search or status.':'Customer requests from your WhatsApp shop appear here, even if they never send the WhatsApp message.')+'</p></section>');}
+ function open(x){const layer=document.createElement('div');layer.className='pm-layer enq-layer';layer.innerHTML='<div class="pm-scrim"></div><section class="pm-sheet" role="dialog" aria-modal="true" aria-label="Enquiry details"><div class="pm-grab"><i></i></div><div class="pm-sh"><h2>'+esc(x.reference_code)+'</h2><button type="button" class="pm-x" data-close aria-label="Close">'+ic('close',20,2)+'</button></div><div class="enq-detail"><span class="enq-status '+(x.status==='New'?'is-new':'')+'">'+esc(x.status)+'</span><h3>'+esc(x.customer_name)+'</h3><p>'+esc(x.product_name)+' × '+x.quantity+'</p><p><b>'+money(Number(x.product_price)*Number(x.quantity))+'</b> <small>at '+money(x.product_price)+' each</small></p><p>'+ago(x.created_at)+'</p><p><b>Phone:</b> '+esc(x.customer_phone||'Not provided')+'</p><p><b>Customer note:</b> '+esc(x.note||'None')+'</p><label class="pm-fl"><span>Merchant note</span><textarea data-merchant-note rows="3">'+esc(x.merchant_note||'')+'</textarea></label><div class="enq-actions">'+(x.customer_phone?'<a class="pm-imp" href="https://wa.me/'+String(x.customer_phone).replace(/\D/g,'')+'" target="_blank" rel="noopener">Open WhatsApp chat</a><a class="pm-imp" href="tel:'+esc(x.customer_phone)+'">Call</a>':'')+'</div><div class="enq-actions"><button class="pm-imp" data-status="Contacted">Mark contacted</button><button class="pm-add" data-status="Completed">Mark completed</button><button class="pm-imp danger" data-status="Cancelled">Cancel</button><button class="pm-imp" data-note-save>Save note</button></div></div></section>';document.body.appendChild(layer);document.body.classList.add('pm-open');layer.addEventListener('click',async e=>{if(e.target.closest('.pm-scrim')||e.target.closest('[data-close]')){layer.remove();document.body.classList.remove('pm-open');return;}const st=e.target.closest('[data-status]');if(st)await update(x.id,{status:st.dataset.status});if(e.target.closest('[data-note-save]'))await update(x.id,{merchant_note:layer.querySelector('[data-merchant-note]').value});});}
+ async function update(id,patch){const r=await req('PATCH','storefront/enquiry/update',{id,...patch});if(!r.ok){ctx.toast(r.msg||'Could not update enquiry.');return;}const row=rows.find(x=>x.id===id);if(row)Object.assign(row,r.enquiry||{},patch);document.querySelector('.enq-layer')?.remove();document.body.classList.remove('pm-open');ctx.toast('Enquiry updated');draw();}
+ root.addEventListener('click',e=>{if(e.target.closest('[data-refresh]'))return load();const b=e.target.closest('[data-open]');if(b){const x=rows.find(x=>x.id===b.dataset.open);if(x)open(x);}});
+ root.addEventListener('input',e=>{if(e.target.matches('[data-search]')){query=e.target.value;draw();const n=root.querySelector('[data-search]');n.focus();n.setSelectionRange(query.length,query.length);}});
+ root.addEventListener('change',e=>{if(e.target.matches('[data-filter]')){filter=e.target.value;draw();}});
+ load();return{onShow:load};
+}
   function mcp(root, ctx) {
     const endpoint = 'https://strap60.vercel.app/api/mcp';
     const copy = async (text, label) => { try { await navigator.clipboard.writeText(text); } catch (_) { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) {} t.remove(); } ctx.toast((label || 'Text') + ' copied'); };
