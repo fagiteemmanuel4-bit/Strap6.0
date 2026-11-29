@@ -35,6 +35,7 @@ test('WhatsApp enquiry saves before handoff and still opens WhatsApp after save 
   const fallback = js.indexOf("else location.href=target");
   assert.ok(popup >= 0 && save > popup && fallback > save, 'popup is reserved before save and WhatsApp remains available after failure');
   assert.match(js, /Not saved/);
+  assert.match(js, /detail-qty/);
 });
 
 test('merchant enquiries support search, statuses, notes, WhatsApp and calls', () => {
