@@ -33,12 +33,12 @@ window.StrapSettings = (() => {
         <section class="pg-prof"><div class="av">${esc((s.bizname || 'S').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase())}</div><div><b>${esc(s.bizname || 'My Store')}</b><small>${esc(s.name || '')}</small></div></section>
         <h2 class="pm-h">Store</h2>
         <div class="pg-rows"><button type="button" class="pg-r st-nav" data-name><span class="st-ri">${ic('store', 20, 1.8)}</span><span>Store name</span><b>${esc(s.bizname || '')}</b>${ic('chevR', 18, 2)}</button>
-          <div class="pg-r static"><span class="st-ri">${ic('globe', 20, 1.8)}</span><span>Currency</span><b>${esc(s.currency || 'NGN')}</b></div></div>
+          <div class="pg-r static"><span class="st-ri">${ic('globe', 20, 1.8)}</span><span>Currency</span><b>${esc(s.currency || 'NGN')}</b></div>${nav('online', 'store', 'Online store', 'WhatsApp shop link and enquiries')}</div>
         <h2 class="pm-h">Sales</h2>
         <div class="pg-rows">${nav('receipt', 'receipt', 'Sales receipt', 'Design and contact details')}${nav('pin', 'shield', 'Activity PIN', S.hasPin() ? 'On' : 'Not set')}
           ${sw('sound', 'volume', 'Beep sound', P.sound, 'Plays when you add items and finish a sale')}${sw('vibrate', 'vibrate', 'Vibration', P.vibrate, 'A short buzz on scans and completed sales')}${sw('creditReminders', 'clock', 'Credit reminders', P.creditReminders, 'Flag customers whose payment is due')}</div>
         <h2 class="pm-h">Notifications</h2>
-        <div class="pg-rows">${sw('orderAlerts', 'bell', 'Order alerts', P.orderAlerts)}${sw('lowStock', 'inbox', 'Low stock alerts', P.lowStock)}</div>
+        <div class="pg-rows">${sw('orderAlerts', 'bell', 'Enquiry alerts', P.orderAlerts)}${sw('lowStock', 'inbox', 'Low stock alerts', P.lowStock)}</div>
         <h2 class="pm-h">Help & legal</h2>
         <div class="pg-rows st-help-links">
           <a class="pg-r st-nav" href="support.html"><span class="st-ri">${ic('info', 20, 1.8)}</span><span>Contact Support<small>Questions, complaints and feedback</small></span>${ic('chevR', 18, 2)}</a>
