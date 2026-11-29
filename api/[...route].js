@@ -1365,8 +1365,9 @@ H['storefront/enquiry'] = async req => {
   if(!p) return [404,{ok:false,msg:'This product is unavailable.'}];
   const snap=p.product_snapshot||{}; if(snap.tracked&&(Number(snap.qty)||0)<quantity) return [409,{ok:false,msg:'There is not enough stock for this quantity.'}];
   const client=await pool.connect(); let enquiry;
-  try { await client.query('BEGIN'); await client.query("select set_config('app.user_id','',true)");
-    enquiry=(await client.query("insert into store_enquiries(store_id,product_id,product_name,product_price,quantity,customer_name,customer_phone,note,source) values($1,$2,$3,$4,$5,$6,$7,$8,'whatsapp_tap') returning id,reference_code,created_at",[store.id,p.id,p.title,p.price,quantity,name,phone,note])).rows[0];
+  try { await client.query('BEGIN'); await client.query('SET LOCAL ROLE strap_enquiry'); await client.query("select set_config('app.user_id','',true)");
+    await client.query("insert into store_enquiries(store_id,product_id,product_name,product_price,quantity,customer_name,customer_phone,note,source) values($1,$2,$3,$4,$5,$6,$7,$8,'whatsapp_tap')",[store.id,p.id,p.title,p.price,quantity,name,phone,note]);
+    enquiry=(await client.query("select 'ENQ-'||currval('public.store_enquiries_reference_seq')::text as reference_code")).rows[0];
     await client.query('COMMIT');
   } catch(e) { await client.query('ROLLBACK').catch(()=>{}); throw e; } finally { client.release(); }
   await recordAction(req,ip,'store-enquiry').catch(()=>{});
