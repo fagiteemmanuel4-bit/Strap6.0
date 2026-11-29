@@ -1336,7 +1336,7 @@ H['storefront/enquiries'] = async (req,res,user,staff) => {
   const ownerId=user?user.id:staff&&staff.owner_id; if(!ownerId) return [401,{ok:false,msg:'Sign in to view enquiries.'}];
   const store=await storeOwner(ownerId); if(!store) return [404,{ok:false,msg:'Set up your shop first.'}];
   const client=await pool.connect();
-  try { await client.query('BEGIN'); await client.query("select set_config('app.user_id',$1,true)",[ownerId]);
+  try { await client.query('BEGIN'); await client.query('SET LOCAL ROLE strap_enquiry'); await client.query("select set_config('app.user_id',$1,true)",[ownerId]);
     const rows=(await client.query("select id,reference_code,product_id,product_name,product_price,quantity,customer_name,customer_phone,note,status,source,created_at,updated_at,merchant_note from store_enquiries where store_id=$1 order by created_at desc limit 500",[store.id])).rows;
     await client.query('COMMIT'); return [200,{ok:true,enquiries:rows}];
   } catch(e) { await client.query('ROLLBACK').catch(()=>{}); throw e; } finally { client.release(); }
@@ -1346,7 +1346,7 @@ H['storefront/enquiry/update'] = async (req,res,user,staff) => {
   const store=await storeOwner(ownerId); if(!store) return [404,{ok:false}];
   const b=req.body||{}, status=['New','Contacted','Completed','Cancelled'].includes(b.status)?b.status:null;
   const note=b.merchant_note==null?null:String(b.merchant_note).slice(0,1000), client=await pool.connect();
-  try { await client.query('BEGIN'); await client.query("select set_config('app.user_id',$1,true)",[ownerId]);
+  try { await client.query('BEGIN'); await client.query('SET LOCAL ROLE strap_enquiry'); await client.query("select set_config('app.user_id',$1,true)",[ownerId]);
     const rows=(await client.query("update store_enquiries set status=coalesce($3,status),merchant_note=coalesce($4,merchant_note),updated_at=now() where id=$1 and store_id=$2 returning id,reference_code,status,merchant_note,updated_at",[String(b.id||''),store.id,status,note])).rows;
     await client.query('COMMIT'); return rows.length?[200,{ok:true,enquiry:rows[0]}]:[404,{ok:false,msg:'Enquiry not found.'}];
   } catch(e) { await client.query('ROLLBACK').catch(()=>{}); throw e; } finally { client.release(); }
