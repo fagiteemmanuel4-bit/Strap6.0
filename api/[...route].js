@@ -1335,16 +1335,21 @@ H['storefront/public'] = async req => {
 H['storefront/enquiries'] = async (req,res,user,staff) => {
   const ownerId=user?user.id:staff&&staff.owner_id; if(!ownerId) return [401,{ok:false,msg:'Sign in to view enquiries.'}];
   const store=await storeOwner(ownerId); if(!store) return [404,{ok:false,msg:'Set up your shop first.'}];
-  const rows=await q("select id,reference_code,product_id,product_name,product_price,quantity,customer_name,customer_phone,note,status,source,created_at,updated_at,merchant_note from store_enquiries where store_id=$1 order by created_at desc limit 500",[store.id]);
-  return [200,{ok:true,enquiries:rows}];
+  const client=await pool.connect();
+  try { await client.query('BEGIN'); await client.query("select set_config('app.user_id',$1,true)",[ownerId]);
+    const rows=(await client.query("select id,reference_code,product_id,product_name,product_price,quantity,customer_name,customer_phone,note,status,source,created_at,updated_at,merchant_note from store_enquiries where store_id=$1 order by created_at desc limit 500",[store.id])).rows;
+    await client.query('COMMIT'); return [200,{ok:true,enquiries:rows}];
+  } catch(e) { await client.query('ROLLBACK').catch(()=>{}); throw e; } finally { client.release(); }
 };
 H['storefront/enquiry/update'] = async (req,res,user,staff) => {
   const ownerId=user?user.id:staff&&staff.owner_id; if(!ownerId) return [401,{ok:false,msg:'Sign in to update enquiries.'}];
   const store=await storeOwner(ownerId); if(!store) return [404,{ok:false}];
   const b=req.body||{}, status=['New','Contacted','Completed','Cancelled'].includes(b.status)?b.status:null;
-  const note=b.merchant_note==null?null:String(b.merchant_note).slice(0,1000);
-  const rows=await q("update store_enquiries set status=coalesce($3,status),merchant_note=coalesce($4,merchant_note),updated_at=now() where id=$1 and store_id=$2 returning id,reference_code,status,merchant_note,updated_at",[String(b.id||''),store.id,status,note]);
-  return rows.length?[200,{ok:true,enquiry:rows[0]}]:[404,{ok:false,msg:'Enquiry not found.'}];
+  const note=b.merchant_note==null?null:String(b.merchant_note).slice(0,1000), client=await pool.connect();
+  try { await client.query('BEGIN'); await client.query("select set_config('app.user_id',$1,true)",[ownerId]);
+    const rows=(await client.query("update store_enquiries set status=coalesce($3,status),merchant_note=coalesce($4,merchant_note),updated_at=now() where id=$1 and store_id=$2 returning id,reference_code,status,merchant_note,updated_at",[String(b.id||''),store.id,status,note])).rows;
+    await client.query('COMMIT'); return rows.length?[200,{ok:true,enquiry:rows[0]}]:[404,{ok:false,msg:'Enquiry not found.'}];
+  } catch(e) { await client.query('ROLLBACK').catch(()=>{}); throw e; } finally { client.release(); }
 };
 H['storefront/enquiry'] = async req => {
   if(req.method!=='POST') return [405,{ok:false}];
@@ -1359,7 +1364,11 @@ H['storefront/enquiry'] = async req => {
   const p=(await q("select id,title,price,product_snapshot from store_products where id=$1 and store_id=$2 and visible=true limit 1",[productId,store.id]))[0];
   if(!p) return [404,{ok:false,msg:'This product is unavailable.'}];
   const snap=p.product_snapshot||{}; if(snap.tracked&&(Number(snap.qty)||0)<quantity) return [409,{ok:false,msg:'There is not enough stock for this quantity.'}];
-  const enquiry=(await q("insert into store_enquiries(store_id,product_id,product_name,product_price,quantity,customer_name,customer_phone,note,source) values($1,$2,$3,$4,$5,$6,$7,$8,'whatsapp_tap') returning id,reference_code,created_at",[store.id,p.id,p.title,p.price,quantity,name,phone,note]))[0];
+  const client=await pool.connect(); let enquiry;
+  try { await client.query('BEGIN'); await client.query("select set_config('app.user_id','',true)");
+    enquiry=(await client.query("insert into store_enquiries(store_id,product_id,product_name,product_price,quantity,customer_name,customer_phone,note,source) values($1,$2,$3,$4,$5,$6,$7,$8,'whatsapp_tap') returning id,reference_code,created_at",[store.id,p.id,p.title,p.price,quantity,name,phone,note])).rows[0];
+    await client.query('COMMIT');
+  } catch(e) { await client.query('ROLLBACK').catch(()=>{}); throw e; } finally { client.release(); }
   await recordAction(req,ip,'store-enquiry').catch(()=>{});
   return [201,{ok:true,enquiry}];
 };
