@@ -11,8 +11,9 @@ test('public shop uses the lightweight /s route and no cart or checkout', () => 
   assert.match(api, /H\['storefront\/page'\]/);
   assert.match(api, /whatsapp-shop\.css/);
   assert.match(api, /whatsapp-shop\.js/);
-  assert.match(routes, /"source": "\/s\/:slug"/);
-  assert.doesNotMatch(routes, /"source": "\/store\/:slug/);
+  const rewrites = JSON.parse(routes).rewrites;
+  assert.ok(rewrites.some(x => x.source === '/s/:slug'));
+  assert.ok(!rewrites.some(x => x.source.startsWith('/store/:slug')));
   assert.doesNotMatch(api, /H\['storefront\/order'\]/);
   assert.doesNotMatch(api, /H\['storefront\/orders'\]/);
   assert.doesNotMatch(js, /cart|checkout|bank_transfer|pay_on_delivery/i);
