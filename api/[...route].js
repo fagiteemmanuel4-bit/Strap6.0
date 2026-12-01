@@ -1397,6 +1397,9 @@ H['storefront/enquiry/update'] = async (req,res,user,staff) => {
   const note=b.merchant_note==null?null:String(b.merchant_note).slice(0,1000), client=await pool.connect();
   try {
     await client.query('BEGIN');
+    const current=(await client.query('select payment_method,payment_status from store_enquiries where id=$1 and store_id=$2',[String(b.id||''),store.id])).rows[0];
+    if(!current){await client.query('ROLLBACK');return [404,{ok:false,msg:'Enquiry not found.'}];}
+    if(status==='Completed'&&current.payment_method==='bank_transfer'&&current.payment_status!=='paid'&&paymentStatus!=='paid'){await client.query('ROLLBACK');return [409,{ok:false,msg:'Confirm the transfer before completing this order.'}];}
     if(paymentStatus==='paid'){
       const locked=await client.query('select blob from user_data where user_id=$1 for update',[ownerId]);
       const blob=locked.rows[0]?.blob||{}, state=parseStored(blob['ls:strap.v1'],{}), gifts=Array.isArray(state.gift)?state.gift:[];
