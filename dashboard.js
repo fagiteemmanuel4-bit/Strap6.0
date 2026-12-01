@@ -164,7 +164,7 @@
     ['products', 'Products', 'tag', [['products', 'All products'], ['collections', 'Collections'], ['inventory', 'Inventory'], ['purchase', 'Purchase orders'], ['transfers', 'Transfers'], ['gift', 'Gift cards']]],
     ['customers', 'Customers', 'users'], ['staff', 'Staff', 'users', 'soon'], ['growth', 'Growth', 'growth'], ['activity', 'Activity log', 'clock', 'soon'], ['devices', 'Devices & printers', 'phone', 'soon'],
     ['@', 'Connections'], ['mcp', 'MCP', 'plug'],
-    ['@', ''], ['billing', 'Billing', 'wallet', [['billing-overview', 'Overview'], ['billing-history', 'Payment history'], ['billing-receipts', 'Payments received & receipts'], ['billing-results', 'Payment results'], ['billing-subscription', 'Subscription management'], ['billing-notifications', 'Billing notifications'], ['billing-reconciliation', 'Payment reconciliation']]], ['premium', 'Premium', 'crown', 'soon'], ['settings', 'Settings', 'gear']
+    ['@', ''], ['billing', 'Billing', 'wallet', [['billing-overview', 'Overview'], ['billing-history', 'Payment history'], ['billing-receipts', 'Payments received & receipts'], ['billing-results', 'Payment results'], ['billing-notifications', 'Billing notifications'], ['billing-reconciliation', 'Payment reconciliation']]], ['premium', 'Premium', 'crown', 'soon'], ['settings', 'Settings', 'gear']
   ];
   const STAFF_MENU = {
     'new-sale':['new-sale','Sales desk','receipt'],
@@ -275,7 +275,7 @@
       signOut: async () => { try { await StrapAPI.signOut(); } finally { location.replace('/'); } }
     };
     StrapFeatures.init(ctx);
-    setTimeout(() => { StrapFeatures.showPendingPremiumWelcome().catch(e => console.warn('[Strap Premium] Welcome check failed:',e)); }, 400);
+    
     function ensure(id) {
       if (panes[id]) return panes[id];
       const p = document.createElement('div'); p.className = 'pane'; p.dataset.id = id; p.hidden = true; sheet.appendChild(p); panes[id] = p;
@@ -316,10 +316,9 @@
       } catch (err) {
         console.warn('[Strap dashboard] Could not verify Premium status before navigation:', err);
       }
-      if (planAccess.verified && planAccess.plan !== 'premium' && !['home','products','settings','premium','online','orders','customers','purchase','transfers','gift','sales-today','sales-history','new-sale','inventory','collections','growth','mcp','billing-overview','billing-history','billing-receipts','billing-results','billing-renew','billing-subscription','billing-notifications','billing-reconciliation'].includes(id)) {
+      if (planAccess.verified && planAccess.plan !== 'premium' && !['home','products','settings','premium','online','orders','customers','purchase','transfers','gift','sales-today','sales-history','new-sale','inventory','collections','growth','mcp','billing-overview','billing-history','billing-receipts','billing-results','billing-renew','billing-notifications','billing-reconciliation'].includes(id)) {
         closeDrawer();
-        toast('This feature requires Strap Premium.');
-        try { StrapFeatures.open('premium'); } catch (err) { console.error('[Strap dashboard] Premium screen failed to open:', err); }
+        toast('This section is currently unavailable.');
         return;
       }
       if (id === 'ai') { ensure('products'); closeDrawer(); return mods.products.openAI(); }
