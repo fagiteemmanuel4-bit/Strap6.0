@@ -1391,10 +1391,29 @@ H['storefront/enquiries'] = async (req,res,user,staff) => {
 H['storefront/enquiry/update'] = async (req,res,user,staff) => {
   const ownerId=user?user.id:staff&&staff.owner_id; if(!ownerId) return [401,{ok:false,msg:'Sign in to update enquiries.'}];
   const store=await storeOwner(ownerId); if(!store) return [404,{ok:false}];
+  await ensureStorefrontCheckoutSchema();
   const b=req.body||{}, status=['New','Contacted','Completed','Cancelled'].includes(b.status)?b.status:null;
+  const paymentStatus=['paid','rejected'].includes(b.payment_status)?b.payment_status:null;
   const note=b.merchant_note==null?null:String(b.merchant_note).slice(0,1000), client=await pool.connect();
-  try { await client.query('BEGIN'); await client.query('SET LOCAL ROLE strap_enquiry'); await client.query("select set_config('app.user_id',$1,true)",[ownerId]);
-    const rows=(await client.query("update store_enquiries set status=coalesce($3,status),merchant_note=coalesce($4,merchant_note),updated_at=now() where id=$1 and store_id=$2 returning id,reference_code,status,merchant_note,updated_at",[String(b.id||''),store.id,status,note])).rows;
+  try {
+    await client.query('BEGIN');
+    if(paymentStatus==='paid'){
+      const locked=await client.query('select blob from user_data where user_id=$1 for update',[ownerId]);
+      const blob=locked.rows[0]?.blob||{}, state=parseStored(blob['ls:strap.v1'],{}), gifts=Array.isArray(state.gift)?state.gift:[];
+      const enquiry=(await client.query('select id,product_price,quantity,gift_card_id,gift_code from store_enquiries where id=$1 and store_id=$2',[String(b.id||''),store.id])).rows[0];
+      if(!enquiry){await client.query('ROLLBACK');return [404,{ok:false,msg:'Enquiry not found.'}];}
+      if(enquiry.gift_code){
+        const card=gifts.find(g=>String(g.id||'')===String(enquiry.gift_card_id||'')&&String(g.code||'').toUpperCase()===String(enquiry.gift_code||'').toUpperCase());
+        const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+        const today=parts.find(x=>x.type==='year').value+'-'+parts.find(x=>x.type==='month').value+'-'+parts.find(x=>x.type==='day').value;
+        const redeemed=GiftRules.redeem(card,Number(enquiry.product_price)*Number(enquiry.quantity),'STORE-ENQ-'+String(enquiry.id),today,Date.now());
+        if(!redeemed.ok){await client.query('ROLLBACK');return [409,{ok:false,msg:'Payment cannot be confirmed: '+redeemed.message}];}
+        if(!redeemed.alreadyProcessed){const index=gifts.findIndex(g=>String(g.id||'')===String(enquiry.gift_card_id));gifts[index]=redeemed.card;state.gift=gifts;blob['ls:strap.v1']=JSON.stringify(state);await client.query('update user_data set blob=$2::jsonb,updated_at=now() where user_id=$1',[ownerId,JSON.stringify(blob)]);}
+      }
+    }
+    await client.query('SET LOCAL ROLE strap_enquiry');
+    await client.query("select set_config('app.user_id',$1,true)",[ownerId]);
+    const rows=(await client.query("update store_enquiries set status=coalesce($3,status),merchant_note=coalesce($4,merchant_note),payment_status=coalesce($5,payment_status),updated_at=now() where id=$1 and store_id=$2 returning id,reference_code,status,merchant_note,payment_method,payment_status,payment_proof_url,gift_card_id,gift_code,gift_discount,amount_due,updated_at",[String(b.id||''),store.id,status,note,paymentStatus])).rows;
     await client.query('COMMIT'); return rows.length?[200,{ok:true,enquiry:rows[0]}]:[404,{ok:false,msg:'Enquiry not found.'}];
   } catch(e) { await client.query('ROLLBACK').catch(()=>{}); throw e; } finally { client.release(); }
 };
