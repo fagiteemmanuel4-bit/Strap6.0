@@ -70,6 +70,34 @@
       loaderMsg.style.animation = 'none'; void loaderMsg.offsetWidth; loaderMsg.style.animation = '';
     }, LOAD_MIN / LOAD_MSGS.length);
   }
+  function startEnquiryWatch() {
+    let known = null, busy = false;
+    const refresh = async () => {
+      if (busy || document.hidden) return; busy = true;
+      try {
+        const response = await fetch('/api/storefront/enquiries', { credentials: 'same-origin' });
+        const data = await response.json();
+        if (!response.ok || !data.ok) return;
+        const rows = data.enquiries || [], count = rows.filter(x => x.status === 'New').length;
+        const badge = document.getElementById('enquiry-nav-count'), card = document.getElementById('enquiry-dashboard-count');
+        if (badge) { badge.textContent = count > 99 ? '99+' : String(count); badge.hidden = !count; }
+        if (card) card.textContent = String(count);
+        const fresh = known === null ? [] : rows.filter(x => x.status === 'New' && !known.has(x.id));
+        known = new Set(rows.map(x => x.id));
+        if (fresh.length) {
+          let prefs = {}; try { prefs = JSON.parse(localStorage.getItem('strap.v1') || '{}').prefs || {}; } catch (_) {}
+          if (prefs.orderAlerts !== false) {
+            toast('You have a new enquiry.');
+            if (prefs.vibrate !== false && navigator.vibrate) navigator.vibrate(120);
+            if (prefs.sound !== false && window.AudioContext) {
+              try { const C = window.AudioContext || window.webkitAudioContext, c = new C(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 660; g.gain.value = 0.045; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.12); o.onended = () => c.close(); } catch (_) {}
+            }
+          }
+        }
+      } catch (_) {} finally { busy = false; }
+    };
+    refresh(); setInterval(refresh, 30000); document.addEventListener('visibilitychange', refresh);
+  }
   async function boot() {
     loader.hidden = false; loader.classList.add('on');
     const msgs = startMsgs(), t0 = Date.now();
@@ -95,6 +123,7 @@
     if (!Array.isArray(data.hourly) || !data.hourly.length) data.hourly = Array(12).fill(0);
     try {
       buildDash(data);
+      startEnquiryWatch();
       dash.hidden = false; document.body.classList.add('is-dash');
       const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = document.documentElement.dataset.theme === 'dark' ? '#101110' : '#dbe94a';
       window.scrollTo(0, 0);
@@ -127,14 +156,14 @@
     retry.hidden = false;
   }
 
-  const TAB_ICONS = ['home', 'inbox', 'tag', 'menu'], TAB_NAMES = ['Home', 'Orders', 'Products', 'Menu'];
+  const TAB_ICONS = ['home', 'inbox', 'tag', 'menu'], TAB_NAMES = ['Home', 'Enquiries', 'Products', 'Menu'];
   const U = StrapUI, uic = U.ic;
   // sidebar structure: [id, label, icon, extra]
   const BASE_MENU = [
-    ['home', 'Home', 'home'], ['orders', 'Orders', 'inbox'],
+    ['home', 'Home', 'home'], ['orders', 'Enquiries', 'inbox'],
     ['products', 'Products', 'tag', [['products', 'All products'], ['collections', 'Collections'], ['inventory', 'Inventory'], ['purchase', 'Purchase orders'], ['transfers', 'Transfers'], ['gift', 'Gift cards']]],
     ['customers', 'Customers', 'users'], ['staff', 'Staff', 'users', 'soon'], ['growth', 'Growth', 'growth'], ['activity', 'Activity log', 'clock', 'soon'], ['devices', 'Devices & printers', 'phone', 'soon'],
-    ['@', 'Sales channels'], ['online', 'Online store', 'store'], ['mcp', 'MCP', 'plug'],
+    ['@', 'Connections'], ['mcp', 'MCP', 'plug'],
     ['@', ''], ['billing', 'Billing', 'wallet', [['billing-overview', 'Overview'], ['billing-history', 'Payment history'], ['billing-receipts', 'Payments received & receipts'], ['billing-results', 'Payment results'], ['billing-renew', 'Renew Premium'], ['billing-subscription', 'Subscription management'], ['billing-notifications', 'Billing notifications'], ['billing-reconciliation', 'Payment reconciliation']]], ['premium', 'Premium', 'flash'], ['settings', 'Settings', 'gear']
   ];
   const STAFF_MENU = {
@@ -144,7 +173,7 @@
     products:['products','Products','tag'],
     inventory:['inventory','Inventory','box'],
     transfers:['transfers','Transfers','transfer'],
-    orders:['orders','Orders','inbox'],
+    orders:['orders','Enquiries','inbox'],
     customers:['customers','Customers','users']
   };
   const MENU = !STAFF ? BASE_MENU
@@ -169,7 +198,7 @@
       if (m[0] === '@') return m[1] ? `<p class="ds-h">${m[1]}</p>` : '<div class="ds-sep"></div>';
       const [id, lbl, ico, ex] = m;
       if (Array.isArray(ex)) return `<div class="ds-grp"><button type="button" class="ds-i" data-grp="${id}" aria-expanded="false"><span class="ds-ic">${uic(ico, 24, 1.8)}</span><span>${lbl}</span><span class="ds-chev">${uic('chevD', 18, 2)}</span></button><div class="ds-sub"><div>${ex.map(([sid, sl]) => `<button type="button" class="ds-s" data-go="${sid}">${sl}</button>`).join('')}</div></div></div>`;
-      return `<button type="button" class="ds-i" data-go="${id}"><span class="ds-ic">${uic(ico, 24, 1.8)}</span><span>${lbl}</span>${ex === 'soon' ? '<em class="ds-b">Coming soon</em>' : ''}</button>`;
+      return `<button type="button" class="ds-i" data-go="${id}"><span class="ds-ic">${uic(ico, 24, 1.8)}</span><span>${lbl}</span>${id === 'orders' ? '<em class="enq-nav-count" id="enquiry-nav-count" hidden></em>' : ''}${ex === 'soon' ? '<em class="ds-b">Coming soon</em>' : ''}</button>`;
     }).join('');
     const staffToolbar = STAFF && STAFF.role === 'Stock keeper' ? `<header class="staff-bar"><div><b>${esc(store)}</b><small>${esc(STAFF.role)} access</small></div><button type="button" id="staff-menu">Menu ${uic('menu',20,2)}</button></header>` : '';
     dash.innerHTML = `
@@ -181,7 +210,7 @@
             <button class="bell" type="button" aria-label="Notifications">${svg('bell', 24, 2)}<i></i></button>
           </header>
           <h1 class="hi"><span class="ln"><span>Welcome back</span></span><span class="ln"><span class="nm">${esc(who)}</span></span></h1>
-          <h2 class="sec in" style="--i:3">Today’s overview<small>${date}</small></h2>
+          <h2 class="sec in" style="--i:3">Today’s overview<small>${date}</small></h2><button type="button" class="enq-dashboard-card" data-go="orders"><span>New enquiries</span><b id="enquiry-dashboard-count">0</b></button>
 
           <article class="rev in" style="--i:4" tabindex="0">
             <div class="glow"></div>

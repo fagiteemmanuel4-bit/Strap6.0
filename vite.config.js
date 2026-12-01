@@ -29,7 +29,6 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     rollupOptions: {
-      output: { assetFileNames: assetInfo => /(?:bloomshopTheme|bloomshop-theme-entry)/i.test(assetInfo.name || '') ? 'assets/bloomshop-theme-entry.css' : 'assets/[name]-[hash][extname]' },
       input: {
         home: resolve(root, 'index.html'),
         dashboard: resolve(root, 'dashboard.html'),
@@ -37,8 +36,7 @@ export default defineConfig({
         support: resolve(root, 'support.html'),
         mcpLogin: resolve(root, 'mcp-login.html'),
         mcpConsent: resolve(root, 'mcp-consent.html'),
-        premiumThankYou: resolve(root, 'premium-thank-you.html'),
-        bloomshopTheme: resolve(root, 'bloomshop-theme-entry.js')
+        premiumThankYou: resolve(root, 'premium-thank-you.html')
       }
     }
   }
