@@ -1423,11 +1423,11 @@ H['storefront/enquiry'] = async req => {
   if(String(b.website||'').trim()) return [400,{ok:false,msg:'Invalid request.'}];
   const store=await storePublic(b.slug); if(!store) return [404,{ok:false,msg:'This shop is unavailable.'}];
   const productId=String(b.product_id||''), name=String(b.customer_name||'').trim().slice(0,120);
-  const phone=String(b.customer_phone||'').trim().slice(0,40), normalizedPhone=phone.replace(/[\\s().-]/g,'');
+  const phone=String(b.customer_phone||'').trim().slice(0,40), normalizedPhone=phone.replace(/[\s().-]/g,'');
   const note=String(b.note||'').trim().slice(0,500), quantity=Math.floor(Number(b.quantity)||0);
   const paymentMethod=b.payment_method==='bank_transfer'?'bank_transfer':'whatsapp';
   const proofUrl=String(b.payment_proof_url||'').trim().slice(0,300), giftCardId=String(b.gift_card_id||'').slice(0,100), giftCode=String(b.gift_code||'').trim().toUpperCase().slice(0,80);
-  if(name.length<2||!/^\\+?[1-9]\\d{7,14}$/.test(normalizedPhone)||quantity<1||quantity>99) return [400,{ok:false,msg:'Enter your name, a valid WhatsApp number with country code, and a valid quantity.'}];
+  if(name.length<2||! /^\+?[1-9]\d{7,14}$/.test(normalizedPhone)||quantity<1||quantity>99) return [400,{ok:false,msg:'Enter your name, a valid WhatsApp number with country code, and a valid quantity.'}];
   await ensureStorefrontCheckoutSchema();
   const ip=String(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||'').split(',')[0].trim().slice(0,80)||'unknown';
   if(await actionBlocked(req,ip,'store-enquiry')) return [429,{ok:false,msg:'Too many requests. Please wait before trying again.'}];
@@ -1450,7 +1450,7 @@ H['storefront/enquiry'] = async req => {
     const actualDue=Math.max(0,subtotal-giftDiscount);
     if(paymentMethod==='bank_transfer'&&actualDue>0){
       if(!proofUrl){await client.query('ROLLBACK');return [400,{ok:false,msg:'Upload your transfer receipt before submitting the order.'}];}
-      const proofId=(proofUrl.match(/\\/api\\/media\\?id=([a-zA-Z0-9-]+)/)||[])[1];
+      const proofId=(proofUrl.match(/\/api\/media\?id=([a-zA-Z0-9-]+)/)||[])[1];
       const proof=proofId&&(await client.query('select id from media where id=$1 and user_id=$2',[proofId,store.owner_id])).rows[0];
       if(!proof){await client.query('ROLLBACK');return [400,{ok:false,msg:'The payment receipt could not be verified. Please upload it again.'}];}
     }
