@@ -1408,9 +1408,7 @@ H['storefront/enquiry'] = async req => {
   const note=String(b.note||'').trim().slice(0,500), quantity=Math.floor(Number(b.quantity)||0);
   const paymentMethod=b.payment_method==='bank_transfer'?'bank_transfer':'whatsapp';
   const proofUrl=String(b.payment_proof_url||'').trim().slice(0,300), giftCardId=String(b.gift_card_id||'').slice(0,100), giftCode=String(b.gift_code||'').trim().toUpperCase().slice(0,80);
-  const giftDiscount=Math.max(0,Number(b.gift_discount)||0), amountDue=Math.max(0,Number(b.amount_due)||0);
   if(name.length<2||!/^\\+?[1-9]\\d{7,14}$/.test(normalizedPhone)||quantity<1||quantity>99) return [400,{ok:false,msg:'Enter your name, a valid WhatsApp number with country code, and a valid quantity.'}];
-  if(paymentMethod==='bank_transfer'&&!proofUrl) return [400,{ok:false,msg:'Upload your transfer receipt before submitting the order.'}];
   await ensureStorefrontCheckoutSchema();
   const ip=String(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||'').split(',')[0].trim().slice(0,80)||'unknown';
   if(await actionBlocked(req,ip,'store-enquiry')) return [429,{ok:false,msg:'Too many requests. Please wait before trying again.'}];
@@ -1420,14 +1418,25 @@ H['storefront/enquiry'] = async req => {
   const snap=p.product_snapshot||{}; if(snap.tracked&&(Number(snap.qty)||0)<quantity) return [409,{ok:false,msg:'There is not enough stock for this quantity.'}];
   const client=await pool.connect(); let enquiry;
   try { await client.query('BEGIN'); await client.query('SET LOCAL ROLE strap_enquiry'); await client.query("select set_config('app.user_id','',true)");
-    if(paymentMethod==='bank_transfer'){
+    const subtotal=Number(p.price)*quantity; let giftDiscount=0, verifiedGiftId=null, verifiedGiftCode=null;
+    if(giftCode){
+      const giftRow=(await client.query('select blob from user_data where user_id=$1',[store.owner_id])).rows[0], giftState=parseStored(giftRow&&giftRow.blob&&giftRow.blob['ls:strap.v1'],{}), cards=Array.isArray(giftState.gift)?giftState.gift:[];
+      const gift=cards.find(x=>String(x.code||'').toUpperCase()===giftCode&&(!giftCardId||String(x.id||'')===giftCardId));
+      const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+      const today=parts.find(x=>x.type==='year').value+'-'+parts.find(x=>x.type==='month').value+'-'+parts.find(x=>x.type==='day').value;
+      const quote=GiftRules.quote(gift,subtotal,today);
+      if(!quote.ok){await client.query('ROLLBACK');return [409,{ok:false,msg:quote.message}];}
+      giftDiscount=quote.discount; verifiedGiftId=String(gift.id||''); verifiedGiftCode=String(gift.code||'');
+    }
+    const actualDue=Math.max(0,subtotal-giftDiscount);
+    if(paymentMethod==='bank_transfer'&&actualDue>0){
+      if(!proofUrl){await client.query('ROLLBACK');return [400,{ok:false,msg:'Upload your transfer receipt before submitting the order.'}];}
       const proofId=(proofUrl.match(/\\/api\\/media\\?id=([a-zA-Z0-9-]+)/)||[])[1];
       const proof=proofId&&(await client.query('select id from media where id=$1 and user_id=$2',[proofId,store.owner_id])).rows[0];
       if(!proof){await client.query('ROLLBACK');return [400,{ok:false,msg:'The payment receipt could not be verified. Please upload it again.'}];}
     }
-    const actualDue=Math.max(0,Number.isFinite(amountDue)?amountDue:Number(p.price)*quantity);
     await client.query("insert into store_enquiries(store_id,product_id,product_name,product_price,quantity,customer_name,customer_phone,note,source,payment_method,payment_status,payment_proof_url,gift_card_id,gift_code,gift_discount,amount_due) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)",
-      [store.id,p.id,p.title,p.price,quantity,name,normalizedPhone,note,paymentMethod==='bank_transfer'?'bank_transfer':'whatsapp_tap',paymentMethod,paymentMethod==='bank_transfer'?'pending':'not_required',paymentMethod==='bank_transfer'?proofUrl:null,giftCardId||null,giftCode||null,giftDiscount,actualDue]);
+      [store.id,p.id,p.title,p.price,quantity,name,normalizedPhone,note,paymentMethod==='bank_transfer'?'bank_transfer':'whatsapp_tap',paymentMethod,paymentMethod==='bank_transfer'&&actualDue>0?'pending':(giftCode?'pending_confirmation':'not_required'),paymentMethod==='bank_transfer'&&actualDue>0?proofUrl:null,verifiedGiftId,verifiedGiftCode,giftDiscount,actualDue]);
     enquiry=(await client.query("select 'ENQ-'||currval('public.store_enquiries_reference_seq')::text as reference_code")).rows[0];
     await client.query('COMMIT');
   } catch(e) { await client.query('ROLLBACK').catch(()=>{}); throw e; } finally { client.release(); }
