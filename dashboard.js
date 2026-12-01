@@ -164,7 +164,7 @@
     ['products', 'Products', 'tag', [['products', 'All products'], ['collections', 'Collections'], ['inventory', 'Inventory'], ['purchase', 'Purchase orders'], ['transfers', 'Transfers'], ['gift', 'Gift cards']]],
     ['customers', 'Customers', 'users'], ['staff', 'Staff', 'users', 'soon'], ['growth', 'Growth', 'growth'], ['activity', 'Activity log', 'clock', 'soon'], ['devices', 'Devices & printers', 'phone', 'soon'],
     ['@', 'Connections'], ['mcp', 'MCP', 'plug'],
-    ['@', ''], ['billing', 'Billing', 'wallet', [['billing-overview', 'Overview'], ['billing-history', 'Payment history'], ['billing-receipts', 'Payments received & receipts'], ['billing-results', 'Payment results'], ['billing-renew', 'Renew Premium'], ['billing-subscription', 'Subscription management'], ['billing-notifications', 'Billing notifications'], ['billing-reconciliation', 'Payment reconciliation']]], ['premium', 'Premium', 'flash'], ['settings', 'Settings', 'gear']
+    ['@', ''], ['billing', 'Billing', 'wallet', [['billing-overview', 'Overview'], ['billing-history', 'Payment history'], ['billing-receipts', 'Payments received & receipts'], ['billing-results', 'Payment results'], ['billing-subscription', 'Subscription management'], ['billing-notifications', 'Billing notifications'], ['billing-reconciliation', 'Payment reconciliation']]], ['premium', 'Premium', 'crown', 'soon'], ['settings', 'Settings', 'gear']
   ];
   const STAFF_MENU = {
     'new-sale':['new-sale','Sales desk','receipt'],
