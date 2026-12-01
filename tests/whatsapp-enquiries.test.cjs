@@ -6,7 +6,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
-test('public shop uses the lightweight /s route and no cart or checkout', () => {
+test('public shop uses the lightweight /s route and storefront order checkout', () => {
   const api = read('api/[...route].js'), js = read('whatsapp-shop.js'), css = read('whatsapp-shop.css'), routes = read('vercel.json');
   assert.match(api, /H\['storefront\/page'\]/);
   assert.match(api, /whatsapp-shop\.css/);
@@ -14,13 +14,13 @@ test('public shop uses the lightweight /s route and no cart or checkout', () => 
   const rewrites = JSON.parse(routes).rewrites;
   assert.ok(rewrites.some(x => x.source === '/s/:slug'));
   assert.ok(!rewrites.some(x => x.source.startsWith('/store/:slug')));
-  assert.doesNotMatch(api, /H\['storefront\/order'\]/);
+  assert.match(api, /H\['storefront\/order'\]/);
   assert.doesNotMatch(api, /H\['storefront\/orders'\]/);
-  assert.doesNotMatch(js, /cart|checkout|bank_transfer|pay_on_delivery/i);
+  assert.match(js, /checkout method/);\n  assert.match(js, /gift card/i);\n  assert.match(js, /name=\"phone\" required/);\n  assert.match(js, /proof/);
   assert.match(css, /min-width:320px/);
 });
 
-test('WhatsApp enquiry saves before handoff and still opens WhatsApp after save failure', () => {
+test('storefront checkout requires customer contact and supports WhatsApp or bank transfer', () => {
   const api = read('api/[...route].js'), js = read('whatsapp-shop.js');
   assert.match(api, /H\['storefront\/enquiry'\]/);
   assert.match(api, /insert into store_enquiries/);
@@ -68,7 +68,7 @@ test('shop layout has one, two, three and four-column responsive ranges', () => 
 
 test('legacy storefront checkout and template files are no longer build inputs', () => {
   const api = read('api/[...route].js'), vite = read('vite.config.js'), html = read('dashboard.html');
-  assert.doesNotMatch(api, /H\['storefront\/order(?:s|\/update)?'\]/);
+  assert.doesNotMatch(api, /H\['storefront\/orders(?:\/update)?'\]/);
   assert.doesNotMatch(vite, /bloomshopTheme|bloomshop-theme-entry/);
   assert.doesNotMatch(html, /storefront-admin\.css/);
 });
