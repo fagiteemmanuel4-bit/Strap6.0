@@ -1278,7 +1278,7 @@ const storeSettings = v => {
   const s=v&&typeof v==='object'&&!Array.isArray(v)?v:{}, b=s.bankTransfer&&typeof s.bankTransfer==='object'?s.bankTransfer:{};
   return {description:String(s.description||'').slice(0,500),logoUrl:String(s.logoUrl||'').slice(0,500),bannerUrl:String(s.bannerUrl||'').slice(0,500),
     phone:String(s.phone||'').slice(0,40),whatsappNumber:String(s.whatsappNumber||'').trim().slice(0,16),about:String(s.about||s.description||'').slice(0,500),email:lower(s.email||'').slice(0,160),address:String(s.address||'').slice(0,300),
-    announcement:String(s.announcement||'').slice(0,180),deliveryFee:Math.max(0,Math.min(1e8,Number(s.deliveryFee)||0)),
+    announcement:String(s.announcement||'').slice(0,180),bannersEnabled:s.bannersEnabled===true,banners:(Array.isArray(s.banners)?s.banners:[]).slice(0,10).map(x=>({imageUrl:String(x&&x.imageUrl||'').slice(0,1000),title:String(x&&x.title||'').slice(0,100),subtitle:String(x&&x.subtitle||'').slice(0,180),link:String(x&&x.link||'').slice(0,500)})).filter(x=>x.imageUrl),deliveryFee:Math.max(0,Math.min(1e8,Number(s.deliveryFee)||0)),
     bankTransfer:{bankName:String(b.bankName||'').trim().slice(0,100),accountNumber:String(b.accountNumber||'').replace(/\s/g,'').slice(0,30),
       accountName:String(b.accountName||'').trim().slice(0,120),instructions:String(b.instructions||'').trim().slice(0,500)},
     seoTitle:String(s.seoTitle||'').slice(0,120),seoDescription:String(s.seoDescription||'').slice(0,300),customDomainStatus:'coming_soon'};
@@ -1314,7 +1314,7 @@ H['storefront/products'] = async (req,res,user) => {
       let slug=prior?prior.slug:(storeSlugify(p.title||p.name||p.id)||'product');
       if(!prior) { const base=slug.slice(0,40); slug=base; let suffix=2; while(usedSlugs.has(slug)) slug=base+'-'+(suffix++); usedSlugs.add(slug); }
       await q('insert into store_products(store_id,source_product_id,source_branch_id,slug,title,description,price,sku,category,image_url,product_snapshot) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb) on conflict(store_id,source_product_id,source_branch_id) do update set title=excluded.title,description=excluded.description,price=excluded.price,sku=excluded.sku,category=excluded.category,image_url=excluded.image_url,product_snapshot=excluded.product_snapshot,updated_at=now()',
-        [store.id,String(p.id).slice(0,120),branch,slug,title,String(p.description||p.details||'').slice(0,4000),Math.max(0,Number(p.price)||0),String(p.sku||'').slice(0,100),String(p.category||'').slice(0,100),String([p.image,p.imageUrl,...(Array.isArray(p.files)?p.files.map(file=>file&&file.url):[])].find(value=>typeof value==='string'&&(/^(https?:\/\/)/i.test(value)||/^\/api\/media\?id=[A-Za-z0-9_-]+$/i.test(value)))||'').slice(0,1000),JSON.stringify({tracked:!!p.tracked,qty:Number(p.qty)||0,status:p.status||'active'})]);
+        [store.id,String(p.id).slice(0,120),branch,slug,title,String(p.description||p.details||'').slice(0,4000),Math.max(0,Number(p.price)||0),String(p.sku||'').slice(0,100),String(p.category||'').slice(0,100),String([p.image,p.imageUrl,...(Array.isArray(p.files)?p.files.map(file=>file&&file.url):[])].find(value=>typeof value==='string'&&(/^(https?:\/\/)/i.test(value)||/^\/api\/media\?id=[A-Za-z0-9_-]+$/i.test(value)))||'').slice(0,1000),JSON.stringify({tracked:!!p.tracked,qty:Number(p.qty)||0,status:p.status||'active',brand:String(p.brand||'').slice(0,100),barcode:String(p.barcode||p.ean||'').slice(0,100),unit:String(p.unit||'').slice(0,60),size:String(p.size||'').slice(0,100),color:String(p.color||'').slice(0,100),material:String(p.material||'').slice(0,120),weight:String(p.weight||'').slice(0,60),dimensions:String(p.dimensions||'').slice(0,100),warranty:String(p.warranty||'').slice(0,200),variants:Array.isArray(p.variants)?p.variants.slice(0,30):[],attributes:p.attributes&&typeof p.attributes==='object'?p.attributes:{},tags:Array.isArray(p.tags)?p.tags.slice(0,20):[]})]);
       synced++;
     }
   }
@@ -1329,8 +1329,9 @@ H['storefront/products/update'] = async (req,res,user) => {
 };
 H['storefront/public'] = async req => {
   const store=await storePublic(req.body.slug||req.query.slug); if(!store) return [404,{ok:false,msg:'This store is unavailable.'}];
-  const products=(await q('select id,slug,title,description,price,sku,category,image_url,featured,product_snapshot from store_products where store_id=$1 and visible=true order by featured desc,sort_order,title',[store.id])).map(p=>({id:p.id,slug:p.slug,title:p.title,description:p.description,price:p.price,sku:p.sku,category:p.category,image_url:p.image_url,featured:p.featured,stock_tracked:!!(p.product_snapshot||{}).tracked,stock_qty:Number((p.product_snapshot||{}).qty)||0}));
-  return [200,{ok:true,store:{id:store.id,slug:store.slug,name:store.name,currency:store.currency,settings:storeSettings(store.settings)},products}];
+  const products=(await q('select id,slug,title,description,price,sku,category,image_url,featured,product_snapshot from store_products where store_id=$1 and visible=true order by featured desc,sort_order,title',[store.id])).map(p=>({id:p.id,slug:p.slug,title:p.title,description:p.description,price:p.price,sku:p.sku,category:p.category,image_url:p.image_url,featured:p.featured,stock_tracked:!!(p.product_snapshot||{}).tracked,stock_qty:Number((p.product_snapshot||{}).qty)||0,details:(p.product_snapshot||{})}));
+  const settings=storeSettings(store.settings); const collections=[...new Set(products.map(p=>String(p.category||'').trim()).filter(Boolean))].map(name=>({name,slug:storeSlugify(name),count:products.filter(p=>String(p.category||'').trim()===name).length}));
+  return [200,{ok:true,store:{id:store.id,slug:store.slug,name:store.name,currency:store.currency,settings},collections,products}];
 };
 H['storefront/enquiries'] = async (req,res,user,staff) => {
   const ownerId=user?user.id:staff&&staff.owner_id; if(!ownerId) return [401,{ok:false,msg:'Sign in to view enquiries.'}];
