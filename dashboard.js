@@ -314,9 +314,9 @@
       try {
         if (typeof StrapFeatures.waitForPlan === 'function') planAccess = await StrapFeatures.waitForPlan();
       } catch (err) {
-        console.warn('[Strap dashboard] Could not verify Premium status before navigation:', err);
+        console.warn('[Strap dashboard] Could not verify plan access before navigation:', err);
       }
-      if (planAccess.verified && planAccess.plan !== 'premium' && !['home','products','settings','premium','online','orders','customers','purchase','transfers','gift','sales-today','sales-history','new-sale','inventory','collections','growth','mcp','billing-overview','billing-history','billing-receipts','billing-results','billing-renew','billing-notifications','billing-reconciliation'].includes(id)) {
+      if (planAccess.verified && planAccess.plan !== 'premium' && !['home','products','settings','premium','online','orders','customers','purchase','transfers','gift','sales-today','sales-history','new-sale','inventory','collections','growth','mcp','billing-overview','billing-history','billing-receipts','billing-results','billing-notifications','billing-reconciliation'].includes(id)) {
         closeDrawer();
         toast('This section is currently unavailable.');
         return;
