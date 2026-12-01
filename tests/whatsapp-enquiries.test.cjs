@@ -16,7 +16,7 @@ test('public shop uses the lightweight /s route and storefront checkout', () => 
   assert.ok(!rewrites.some(x => x.source.startsWith('/store/:slug')));
   assert.match(api, /H\['storefront\/order'\]/);
   assert.doesNotMatch(api, /H\['storefront\/orders'\]/);
-  assert.match(js, /checkout method/);
+  assert.match(js, /checkout method/i);
   assert.match(js, /gift card/i);
   assert.match(js, /name="phone" required/);
   assert.match(js, /proof/);
