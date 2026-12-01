@@ -11,7 +11,7 @@
     },
     {
       "source": "/s/:slug",
-      "destination": "/api/health?__strap_route=storefront/page&slug=:slug"
+      "destination": "/api/storefront/page?slug=:slug"
     },
     {
       "source": "/.well-known/oauth-protected-resource/api/mcp",
