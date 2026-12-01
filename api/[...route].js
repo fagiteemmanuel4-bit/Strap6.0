@@ -1333,22 +1333,90 @@ H['storefront/public'] = async req => {
   const settings=storeSettings(store.settings); const collections=[...new Set(products.map(p=>String(p.category||'').trim()).filter(Boolean))].map(name=>({name,slug:storeSlugify(name),count:products.filter(p=>String(p.category||'').trim()===name).length}));
   return [200,{ok:true,store:{id:store.id,slug:store.slug,name:store.name,currency:store.currency,settings},collections,products}];
 };
+
+let storefrontCheckoutSchema;
+async function ensureStorefrontCheckoutSchema(){
+  if(!storefrontCheckoutSchema) storefrontCheckoutSchema=(async()=>{
+    await q("alter table store_enquiries add column if not exists payment_method text not null default 'whatsapp'");
+    await q("alter table store_enquiries add column if not exists payment_status text not null default 'not_required'");
+    await q("alter table store_enquiries add column if not exists payment_proof_url text");
+    await q("alter table store_enquiries add column if not exists gift_card_id text");
+    await q("alter table store_enquiries add column if not exists gift_code text");
+    await q("alter table store_enquiries add column if not exists gift_discount numeric(14,2) not null default 0");
+    await q("alter table store_enquiries add column if not exists amount_due numeric(14,2)");
+  })();
+  return storefrontCheckoutSchema;
+}
+H['storefront/gift/quote'] = async req => {
+  const b=req.body||{}, store=await storePublic(b.slug||req.query.slug);
+  if(!store) return [404,{ok:false,msg:'This shop is unavailable.'}];
+  const code=String(b.code||'').trim().toUpperCase(), subtotal=Number(b.subtotal);
+  if(!code||!Number.isFinite(subtotal)||subtotal<=0) return [400,{ok:false,msg:'Enter a valid gift-card code and order total.'}];
+  const ip=String(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||'').split(',')[0].trim().slice(0,80)||'unknown';
+  if(await actionBlocked(req,ip,'store-gift-quote')) return [429,{ok:false,msg:'Too many attempts. Please wait before trying again.'}];
+  await recordAction(req,ip,'store-gift-quote').catch(()=>{});
+  const row=(await q('select blob from user_data where user_id=$1',[store.owner_id]))[0];
+  const blob=row&&row.blob||{}, state=parseStored(blob['ls:strap.v1'],{}), gifts=Array.isArray(state.gift)?state.gift:[];
+  const card=gifts.find(x=>String(x.code||'').toUpperCase()===code);
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  const today=parts.find(x=>x.type==='year').value+'-'+parts.find(x=>x.type==='month').value+'-'+parts.find(x=>x.type==='day').value;
+  const result=GiftRules.quote(card,subtotal,today);
+  if(!result.ok) return [result.code==='EXPIRED'?410:404,{ok:false,msg:result.message,code:result.code}];
+  return [200,{ok:true,type:result.type,discount:result.discount,total:result.total,remaining:result.remaining,cardId:String(card.id||''),code:String(card.code||'')}];
+};
+H['storefront/payment-proof'] = async req => {
+  if(req.method!=='POST') return [405,{ok:false}];
+  const b=req.body||{}, store=await storePublic(b.slug);
+  if(!store) return [404,{ok:false,msg:'This shop is unavailable.'}];
+  if(String(b.website||'').trim()) return [400,{ok:false,msg:'Invalid request.'}];
+  const ip=String(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||'').split(',')[0].trim().slice(0,80)||'unknown';
+  if(await actionBlocked(req,ip,'store-payment-proof')) return [429,{ok:false,msg:'Too many uploads. Please wait before trying again.'}];
+  const type=String(b.type||''), data=String(b.data||'');
+  if(!/^image\/(jpeg|png|webp)$/.test(type)||!data) return [400,{ok:false,msg:'Upload a JPG, PNG or WEBP transfer receipt.'}];
+  const buf=Buffer.from(data,'base64');
+  if(!buf.length||buf.length>3*1024*1024) return [413,{ok:false,msg:'Receipt image must be 3 MB or smaller.'}];
+  const row=(await q("insert into media(user_id,name,mime,data,visibility) values($1,$2,$3,$4,'private') returning id",[store.owner_id,String(b.name||'Payment proof').slice(0,120),type,buf]))[0];
+  await recordAction(req,ip,'store-payment-proof').catch(()=>{});
+  return [200,{ok:true,url:'/api/media?id='+row.id}];
+};
 H['storefront/enquiries'] = async (req,res,user,staff) => {
   const ownerId=user?user.id:staff&&staff.owner_id; if(!ownerId) return [401,{ok:false,msg:'Sign in to view enquiries.'}];
   const store=await storeOwner(ownerId); if(!store) return [404,{ok:false,msg:'Set up your shop first.'}];
   const client=await pool.connect();
   try { await client.query('BEGIN'); await client.query('SET LOCAL ROLE strap_enquiry'); await client.query("select set_config('app.user_id',$1,true)",[ownerId]);
-    const rows=(await client.query("select id,reference_code,product_id,product_name,product_price,quantity,customer_name,customer_phone,note,status,source,created_at,updated_at,merchant_note from store_enquiries where store_id=$1 order by created_at desc limit 500",[store.id])).rows;
+    await ensureStorefrontCheckoutSchema(); const rows=(await client.query("select id,reference_code,product_id,product_name,product_price,quantity,customer_name,customer_phone,note,status,source,created_at,updated_at,merchant_note,payment_method,payment_status,payment_proof_url,gift_card_id,gift_code,gift_discount,amount_due from store_enquiries where store_id=$1 order by created_at desc limit 500",[store.id])).rows;
     await client.query('COMMIT'); return [200,{ok:true,enquiries:rows}];
   } catch(e) { await client.query('ROLLBACK').catch(()=>{}); throw e; } finally { client.release(); }
 };
 H['storefront/enquiry/update'] = async (req,res,user,staff) => {
   const ownerId=user?user.id:staff&&staff.owner_id; if(!ownerId) return [401,{ok:false,msg:'Sign in to update enquiries.'}];
   const store=await storeOwner(ownerId); if(!store) return [404,{ok:false}];
+  await ensureStorefrontCheckoutSchema();
   const b=req.body||{}, status=['New','Contacted','Completed','Cancelled'].includes(b.status)?b.status:null;
+  const paymentStatus=['paid','rejected'].includes(b.payment_status)?b.payment_status:null;
   const note=b.merchant_note==null?null:String(b.merchant_note).slice(0,1000), client=await pool.connect();
-  try { await client.query('BEGIN'); await client.query('SET LOCAL ROLE strap_enquiry'); await client.query("select set_config('app.user_id',$1,true)",[ownerId]);
-    const rows=(await client.query("update store_enquiries set status=coalesce($3,status),merchant_note=coalesce($4,merchant_note),updated_at=now() where id=$1 and store_id=$2 returning id,reference_code,status,merchant_note,updated_at",[String(b.id||''),store.id,status,note])).rows;
+  try {
+    await client.query('BEGIN');
+    const current=(await client.query('select payment_method,payment_status from store_enquiries where id=$1 and store_id=$2',[String(b.id||''),store.id])).rows[0];
+    if(!current){await client.query('ROLLBACK');return [404,{ok:false,msg:'Enquiry not found.'}];}
+    if(status==='Completed'&&current.payment_method==='bank_transfer'&&current.payment_status!=='paid'&&paymentStatus!=='paid'){await client.query('ROLLBACK');return [409,{ok:false,msg:'Confirm the transfer before completing this order.'}];}
+    if(paymentStatus==='paid'){
+      const locked=await client.query('select blob from user_data where user_id=$1 for update',[ownerId]);
+      const blob=locked.rows[0]?.blob||{}, state=parseStored(blob['ls:strap.v1'],{}), gifts=Array.isArray(state.gift)?state.gift:[];
+      const enquiry=(await client.query('select id,product_price,quantity,gift_card_id,gift_code from store_enquiries where id=$1 and store_id=$2',[String(b.id||''),store.id])).rows[0];
+      if(!enquiry){await client.query('ROLLBACK');return [404,{ok:false,msg:'Enquiry not found.'}];}
+      if(enquiry.gift_code){
+        const card=gifts.find(g=>String(g.id||'')===String(enquiry.gift_card_id||'')&&String(g.code||'').toUpperCase()===String(enquiry.gift_code||'').toUpperCase());
+        const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+        const today=parts.find(x=>x.type==='year').value+'-'+parts.find(x=>x.type==='month').value+'-'+parts.find(x=>x.type==='day').value;
+        const redeemed=GiftRules.redeem(card,Number(enquiry.product_price)*Number(enquiry.quantity),'STORE-ENQ-'+String(enquiry.id),today,Date.now());
+        if(!redeemed.ok){await client.query('ROLLBACK');return [409,{ok:false,msg:'Payment cannot be confirmed: '+redeemed.message}];}
+        if(!redeemed.alreadyProcessed){const index=gifts.findIndex(g=>String(g.id||'')===String(enquiry.gift_card_id));gifts[index]=redeemed.card;state.gift=gifts;blob['ls:strap.v1']=JSON.stringify(state);await client.query('update user_data set blob=$2::jsonb,updated_at=now() where user_id=$1',[ownerId,JSON.stringify(blob)]);}
+      }
+    }
+    await client.query('SET LOCAL ROLE strap_enquiry');
+    await client.query("select set_config('app.user_id',$1,true)",[ownerId]);
+    const rows=(await client.query("update store_enquiries set status=coalesce($3,status),merchant_note=coalesce($4,merchant_note),payment_status=coalesce($5,payment_status),updated_at=now() where id=$1 and store_id=$2 returning id,reference_code,status,merchant_note,payment_method,payment_status,payment_proof_url,gift_card_id,gift_code,gift_discount,amount_due,updated_at",[String(b.id||''),store.id,status,note,paymentStatus])).rows;
     await client.query('COMMIT'); return rows.length?[200,{ok:true,enquiry:rows[0]}]:[404,{ok:false,msg:'Enquiry not found.'}];
   } catch(e) { await client.query('ROLLBACK').catch(()=>{}); throw e; } finally { client.release(); }
 };
@@ -1358,8 +1426,12 @@ H['storefront/enquiry'] = async req => {
   if(String(b.website||'').trim()) return [400,{ok:false,msg:'Invalid request.'}];
   const store=await storePublic(b.slug); if(!store) return [404,{ok:false,msg:'This shop is unavailable.'}];
   const productId=String(b.product_id||''), name=String(b.customer_name||'').trim().slice(0,120);
-  const phone=String(b.customer_phone||'').trim().slice(0,40), note=String(b.note||'').trim().slice(0,500), quantity=Math.floor(Number(b.quantity)||0);
-  if(name.length<2||quantity<1||quantity>99) return [400,{ok:false,msg:'Enter your name and a valid quantity.'}];
+  const phone=String(b.customer_phone||'').trim().slice(0,40), normalizedPhone=phone.replace(/[\s().-]/g,'');
+  const note=String(b.note||'').trim().slice(0,500), quantity=Math.floor(Number(b.quantity)||0);
+  const paymentMethod=b.payment_method==='bank_transfer'?'bank_transfer':'whatsapp';
+  const proofUrl=String(b.payment_proof_url||'').trim().slice(0,300), giftCardId=String(b.gift_card_id||'').slice(0,100), giftCode=String(b.gift_code||'').trim().toUpperCase().slice(0,80);
+  if(name.length<2||! /^\+?[1-9]\d{7,14}$/.test(normalizedPhone)||quantity<1||quantity>99) return [400,{ok:false,msg:'Enter your name, a valid WhatsApp number with country code, and a valid quantity.'}];
+  await ensureStorefrontCheckoutSchema();
   const ip=String(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||'').split(',')[0].trim().slice(0,80)||'unknown';
   if(await actionBlocked(req,ip,'store-enquiry')) return [429,{ok:false,msg:'Too many requests. Please wait before trying again.'}];
   await recordAction(req,ip,'store-enquiry').catch(()=>{});
@@ -1368,7 +1440,25 @@ H['storefront/enquiry'] = async req => {
   const snap=p.product_snapshot||{}; if(snap.tracked&&(Number(snap.qty)||0)<quantity) return [409,{ok:false,msg:'There is not enough stock for this quantity.'}];
   const client=await pool.connect(); let enquiry;
   try { await client.query('BEGIN'); await client.query('SET LOCAL ROLE strap_enquiry'); await client.query("select set_config('app.user_id','',true)");
-    await client.query("insert into store_enquiries(store_id,product_id,product_name,product_price,quantity,customer_name,customer_phone,note,source) values($1,$2,$3,$4,$5,$6,$7,$8,'whatsapp_tap')",[store.id,p.id,p.title,p.price,quantity,name,phone,note]);
+    const subtotal=Number(p.price)*quantity; let giftDiscount=0, verifiedGiftId=null, verifiedGiftCode=null;
+    if(giftCode){
+      const giftRow=(await client.query('select blob from user_data where user_id=$1',[store.owner_id])).rows[0], giftState=parseStored(giftRow&&giftRow.blob&&giftRow.blob['ls:strap.v1'],{}), cards=Array.isArray(giftState.gift)?giftState.gift:[];
+      const gift=cards.find(x=>String(x.code||'').toUpperCase()===giftCode&&(!giftCardId||String(x.id||'')===giftCardId));
+      const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+      const today=parts.find(x=>x.type==='year').value+'-'+parts.find(x=>x.type==='month').value+'-'+parts.find(x=>x.type==='day').value;
+      const quote=GiftRules.quote(gift,subtotal,today);
+      if(!quote.ok){await client.query('ROLLBACK');return [409,{ok:false,msg:quote.message}];}
+      giftDiscount=quote.discount; verifiedGiftId=String(gift.id||''); verifiedGiftCode=String(gift.code||'');
+    }
+    const actualDue=Math.max(0,subtotal-giftDiscount);
+    if(paymentMethod==='bank_transfer'&&actualDue>0){
+      if(!proofUrl){await client.query('ROLLBACK');return [400,{ok:false,msg:'Upload your transfer receipt before submitting the order.'}];}
+      const proofId=(proofUrl.match(/\/api\/media\?id=([a-zA-Z0-9-]+)/)||[])[1];
+      const proof=proofId&&(await client.query('select id from media where id=$1 and user_id=$2',[proofId,store.owner_id])).rows[0];
+      if(!proof){await client.query('ROLLBACK');return [400,{ok:false,msg:'The payment receipt could not be verified. Please upload it again.'}];}
+    }
+    await client.query("insert into store_enquiries(store_id,product_id,product_name,product_price,quantity,customer_name,customer_phone,note,source,payment_method,payment_status,payment_proof_url,gift_card_id,gift_code,gift_discount,amount_due) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)",
+      [store.id,p.id,p.title,p.price,quantity,name,normalizedPhone,note,paymentMethod==='bank_transfer'?'bank_transfer':'whatsapp_tap',paymentMethod,paymentMethod==='bank_transfer'&&actualDue>0?'pending':(giftCode?'pending_confirmation':'not_required'),paymentMethod==='bank_transfer'&&actualDue>0?proofUrl:null,verifiedGiftId,verifiedGiftCode,giftDiscount,actualDue]);
     enquiry=(await client.query("select 'ENQ-'||currval('public.store_enquiries_reference_seq')::text as reference_code")).rows[0];
     await client.query('COMMIT');
   } catch(e) { await client.query('ROLLBACK').catch(()=>{}); throw e; } finally { client.release(); }
