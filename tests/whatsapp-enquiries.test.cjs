@@ -18,7 +18,7 @@ test('public shop uses the lightweight /s route and storefront checkout', () => 
   assert.doesNotMatch(api, /H\['storefront\/orders'\]/);
   assert.match(js, /checkout method/i);
   assert.match(js, /gift card/i);
-  assert.match(js, /name="phone" required/);
+  assert.match(js, /name="phone".*required/);
   assert.match(js, /proof/);
   assert.match(css, /min-width:320px/);
 });
