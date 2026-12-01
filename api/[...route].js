@@ -1334,6 +1334,7 @@ H['storefront/public'] = async req => {
   return [200,{ok:true,store:{id:store.id,slug:store.slug,name:store.name,currency:store.currency,settings},collections,products}];
 };
 H['storefront/enquiries'] = async (req,res,user,staff) => {
+  await q('ALTER TABLE store_enquiries ADD COLUMN IF NOT EXISTS payment_method text, ADD COLUMN IF NOT EXISTS payment_status text, ADD COLUMN IF NOT EXISTS order_total numeric, ADD COLUMN IF NOT EXISTS gift_card_code text, ADD COLUMN IF NOT EXISTS proof_data bytea, ADD COLUMN IF NOT EXISTS proof_mime text');
   const ownerId=user?user.id:staff&&staff.owner_id; if(!ownerId) return [401,{ok:false,msg:'Sign in to view enquiries.'}];
   const store=await storeOwner(ownerId); if(!store) return [404,{ok:false,msg:'Set up your shop first.'}];
   const client=await pool.connect();
