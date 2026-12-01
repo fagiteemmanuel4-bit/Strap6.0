@@ -1375,7 +1375,7 @@ H['storefront/payment-proof'] = async req => {
   if(!/^image\/(jpeg|png|webp)$/.test(type)||!data) return [400,{ok:false,msg:'Upload a JPG, PNG or WEBP transfer receipt.'}];
   const buf=Buffer.from(data,'base64');
   if(!buf.length||buf.length>3*1024*1024) return [413,{ok:false,msg:'Receipt image must be 3 MB or smaller.'}];
-  const row=(await q('insert into media(user_id,name,mime,data) values($1,$2,$3,$4) returning id',[store.owner_id,String(b.name||'Payment proof').slice(0,120),type,buf]))[0];
+  const row=(await q("insert into media(user_id,name,mime,data,visibility) values($1,$2,$3,$4,'private') returning id",[store.owner_id,String(b.name||'Payment proof').slice(0,120),type,buf]))[0];
   await recordAction(req,ip,'store-payment-proof').catch(()=>{});
   return [200,{ok:true,url:'/api/media?id='+row.id}];
 };
