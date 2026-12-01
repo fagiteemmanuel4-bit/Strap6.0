@@ -94,3 +94,22 @@
 .os-publish-panel>.os-help{margin-top:12px}
 @media(max-width:760px){.os-panel-grid{grid-template-columns:1fr}.os-preview{position:static;max-width:100%}.os-intro{align-items:flex-start}.os-two-fields{gap:8px}}
 @media(max-width:520px){.os-workspace{padding:0 0 26px}.os-intro{padding:4px 0 17px}.os-intro h2{font-size:27px}.os-intro>div>p:last-child{font-size:12px}.os-form-panel,.os-preview,.os-contact-panel,.os-products-panel,.os-publish-panel{padding:14px;border-radius:14px}.os-two-fields{grid-template-columns:1fr;gap:0}.os-savebar{bottom:6px;padding:10px}.os-savebar>span{max-width:58%;font-size:10px}.os-savebar .pm-add{min-width:116px}.os-product-row{gap:8px}.os-product-thumb{width:40px;height:40px}.os-featured span{padding:5px 6px;font-size:9px}.os-toggle small{display:none}}
+
+
+/* Enquiries overview */
+.enq-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0 16px}
+.enq-overview>div{display:grid;gap:8px;min-width:0;padding:14px;border:1px solid var(--border-subtle);border-radius:14px;background:var(--surface-card)}
+.enq-overview span{color:var(--mute);font-size:11px}
+.enq-overview b{font-size:24px;line-height:1;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.enq-tools{margin:0 0 14px}
+.enq-row{transition:border-color .16s,background .16s}
+.enq-row:hover{border-color:var(--ink);background:var(--surface-card)}
+.enq-detail{padding:0 2px 22px}
+.enq-detail h3{margin:16px 0 5px;font-size:24px;letter-spacing:-.04em}
+.enq-detail>p{color:var(--mute);font-size:13px}
+.enq-detail>p b{color:var(--ink)}
+.enq-detail .pm-fl textarea{width:100%;min-height:86px;margin-top:6px;padding:11px;border:1px solid var(--border-subtle);border-radius:11px;background:var(--bg-input,var(--surface-card));color:var(--ink);font:inherit}
+.enq-actions a{border:1px solid var(--border-subtle);color:var(--ink)}
+.enq-actions button{font:inherit;font-size:12px;font-weight:700}
+.enq-actions .danger{color:#a13b32}
+@media(max-width:600px){.enq-overview{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.enq-overview>div{padding:12px}.enq-overview b{font-size:21px}}
