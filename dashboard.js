@@ -23,7 +23,7 @@
   try {
     const rawStaff = sessionStorage.getItem('staff.session');
     const parsedStaff = rawStaff ? JSON.parse(rawStaff) : null;
-    if (parsedStaff && parsedStaff.id && parsedStaff.owner_id && Array.isArray(parsedStaff.allowedRoutes)) STAFF = parsedStaff;
+    if (parsedStaff && parsedStaff.id && parsedStaff.role && Array.isArray(parsedStaff.allowedRoutes)) STAFF = parsedStaff;
   } catch (e) {
     STAFF = null;
   }
