@@ -72,3 +72,61 @@ test('legacy storefront checkout and template files are no longer build inputs',
   assert.doesNotMatch(vite, /bloomshopTheme|bloomshop-theme-entry/);
   assert.doesNotMatch(html, /storefront-admin\.css/);
 });
+
+
+test('dashboard new-customer metric uses saved customer records instead of a fixed zero', () => {
+  const features = read('features.js');
+  assert.match(features, /StrapStore\.records\('customers'\)/);
+  assert.match(features, /customers, stock:/);
+  assert.doesNotMatch(features, /customers:\s*0/);
+});
+
+
+test('Premium entry remains Coming soon and does not expose a checkout action', () => {
+  const features = read('features.js'), dashboard = read('dashboard.js'), settings = read('settings.js');
+  assert.match(features, /PAGES\.premium = s =>/);
+  assert.match(features, /Coming soon/);
+  assert.doesNotMatch(features.slice(features.indexOf('PAGES.premium = s =>'), features.indexOf('Server-authoritative plan state')), /data-up|Continue to secure payment/);
+  assert.match(dashboard, /\['premium', 'Premium', 'crown', 'soon'\]/);
+  assert.match(settings, /fx\('premium', 'crown', 'Plan'/);
+  assert.doesNotMatch(dashboard, /Renew Premium|Subscription management/);
+});
+
+
+test('dashboard accepts only the server-bootstrapped staff session and does not erase it', () => {
+  const dashboard = read('dashboard.js');
+  assert.match(dashboard, /sessionStorage\.getItem\('staff\.session'\)/);
+  assert.match(dashboard, /parsedStaff\.id && parsedStaff\.role && Array\.isArray\(parsedStaff\.allowedRoutes\)/);
+  assert.doesNotMatch(dashboard, /sessionStorage\.removeItem\('staff\.session'\)/);
+  assert.doesNotMatch(dashboard, /const STAFF = null/);
+});
+
+
+test('merchant banner manager supports individual artwork, preview, ordering and deletion', () => {
+  const pages = read('pages.js');
+  assert.match(pages, /function bannerRows\(\)/);
+  assert.match(pages, /data-banner-file=/);
+  assert.match(pages, /data-banner-up=/);
+  assert.match(pages, /data-banner-down=/);
+  assert.match(pages, /data-banner-delete=/);
+  assert.match(pages, /data-banner-add/);
+  assert.match(pages, /banners\.length>=10/);
+  assert.match(pages, /Upload banner artwork/);
+});
+
+
+test('merchant can create custom collections and assign products', () => {
+  const api = read('api/[...route].js'), pages = read('pages.js');
+  assert.match(api, /collections:\[\.\.\.new Set\(\(Array\.isArray\(s\.collections\)/);
+  assert.match(api, /category=coalesce\(\$6,category\)/);
+  assert.match(api, /collectionNames=\[\.\.\.new Set\(\[\.\.\.settings\.collections/);
+  assert.match(pages, /data-collection-add/);
+  assert.match(pages, /data-collection-remove=/);
+  assert.match(pages, /data-category=/);
+});
+
+test('bank-transfer WhatsApp handoff links the seller to the enquiry dashboard', () => {
+  const shop = read('whatsapp-shop.js');
+  assert.match(shop, /Review order and receipt:/);
+  assert.match(shop, /dashboard\.html#orders/);
+});

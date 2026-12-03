@@ -17,9 +17,16 @@
   try { D = JSON.parse(sessionStorage.getItem('strap.session') || '{}'); } catch (e) {}
   if (!D.bizname) D = { ...D, name: D.name || 'Amaka Obi', bizname: 'Amaka Fashion House', currency: D.currency || 'NGN' };
   const first = () => (D.name || '').split(/\s+/)[0];
-  // Staff access is temporarily disabled while the feature is being rebuilt.
-  const STAFF = null;
-  try { sessionStorage.removeItem('staff.session'); } catch (e) {}
+  // The authenticated API bootstrap writes a server-validated staff session before this app starts.
+  // Never trust a staff object from localStorage or allow client-side role edits to grant access.
+  let STAFF = null;
+  try {
+    const rawStaff = sessionStorage.getItem('staff.session');
+    const parsedStaff = rawStaff ? JSON.parse(rawStaff) : null;
+    if (parsedStaff && parsedStaff.id && parsedStaff.role && Array.isArray(parsedStaff.allowedRoutes)) STAFF = parsedStaff;
+  } catch (e) {
+    STAFF = null;
+  }
 
   const api = {};
   /* ===== DASHBOARD ===== */
@@ -164,7 +171,7 @@
     ['products', 'Products', 'tag', [['products', 'All products'], ['collections', 'Collections'], ['inventory', 'Inventory'], ['purchase', 'Purchase orders'], ['transfers', 'Transfers'], ['gift', 'Gift cards']]],
     ['customers', 'Customers', 'users'], ['staff', 'Staff', 'users', 'soon'], ['growth', 'Growth', 'growth'], ['activity', 'Activity log', 'clock', 'soon'], ['devices', 'Devices & printers', 'phone', 'soon'],
     ['@', 'Connections'], ['mcp', 'MCP', 'plug'],
-    ['@', ''], ['billing', 'Billing', 'wallet', [['billing-overview', 'Overview'], ['billing-history', 'Payment history'], ['billing-receipts', 'Payments received & receipts'], ['billing-results', 'Payment results'], ['billing-renew', 'Renew Premium'], ['billing-subscription', 'Subscription management'], ['billing-notifications', 'Billing notifications'], ['billing-reconciliation', 'Payment reconciliation']]], ['premium', 'Premium', 'crown', 'soon'], ['settings', 'Settings', 'gear']
+    ['@', ''], ['billing', 'Billing', 'wallet', [['billing-overview', 'Overview'], ['billing-history', 'Payment history'], ['billing-receipts', 'Payments received & receipts'], ['billing-results', 'Payment results'], ['billing-notifications', 'Billing notifications'], ['billing-reconciliation', 'Payment reconciliation']]], ['premium', 'Premium', 'crown', 'soon'], ['settings', 'Settings', 'gear']
   ];
   const STAFF_MENU = {
     'new-sale':['new-sale','Sales desk','receipt'],

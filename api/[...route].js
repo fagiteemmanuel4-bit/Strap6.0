@@ -1281,7 +1281,7 @@ const storeSettings = v => {
     announcement:String(s.announcement||'').slice(0,180),bannersEnabled:s.bannersEnabled===true,banners:(Array.isArray(s.banners)?s.banners:[]).slice(0,10).map(x=>({imageUrl:String(x&&x.imageUrl||'').slice(0,1000),title:String(x&&x.title||'').slice(0,100),subtitle:String(x&&x.subtitle||'').slice(0,180),link:String(x&&x.link||'').slice(0,500)})).filter(x=>x.imageUrl),deliveryFee:Math.max(0,Math.min(1e8,Number(s.deliveryFee)||0)),
     bankTransfer:{bankName:String(b.bankName||'').trim().slice(0,100),accountNumber:String(b.accountNumber||'').replace(/\s/g,'').slice(0,30),
       accountName:String(b.accountName||'').trim().slice(0,120),instructions:String(b.instructions||'').trim().slice(0,500)},
-    seoTitle:String(s.seoTitle||'').slice(0,120),seoDescription:String(s.seoDescription||'').slice(0,300),customDomainStatus:'coming_soon'};
+    collections:[...new Set((Array.isArray(s.collections)?s.collections:[]).map(x=>String(x||'').trim().slice(0,60)).filter(Boolean))].slice(0,40),seoTitle:String(s.seoTitle||'').slice(0,120),seoDescription:String(s.seoDescription||'').slice(0,300),customDomainStatus:'coming_soon'};
 };
 H['storefront'] = async (req,res,user) => {
   if(!user) return [401,{ok:false,msg:'Sign in to manage your storefront.'}];
@@ -1323,14 +1323,14 @@ H['storefront/products'] = async (req,res,user) => {
 H['storefront/products/update'] = async (req,res,user) => {
   if(!user) return [401,{ok:false}];
   const store=await storeOwner(user.id), b=req.body||{}; if(!store) return [404,{ok:false}];
-  const rows=await q('update store_products set visible=coalesce($3,visible),featured=coalesce($4,featured),sort_order=coalesce($5,sort_order),updated_at=now() where id=$1 and store_id=$2 returning id,visible,featured,sort_order',
-    [String(b.id||''),store.id,typeof b.visible==='boolean'?b.visible:null,typeof b.featured==='boolean'?b.featured:null,Number.isInteger(b.sort_order)?b.sort_order:null]);
+  const rows=await q('update store_products set visible=coalesce($3,visible),featured=coalesce($4,featured),sort_order=coalesce($5,sort_order),category=coalesce($6,category),updated_at=now() where id=$1 and store_id=$2 returning id,visible,featured,sort_order,category',
+    [String(b.id||''),store.id,typeof b.visible==='boolean'?b.visible:null,typeof b.featured==='boolean'?b.featured:null,Number.isInteger(b.sort_order)?b.sort_order:null,typeof b.category==='string'?String(b.category).trim().slice(0,100):null]);
   return rows.length?[200,{ok:true,product:rows[0]}]:[404,{ok:false,msg:'Product not found.'}];
 };
 H['storefront/public'] = async req => {
   const store=await storePublic(req.body.slug||req.query.slug); if(!store) return [404,{ok:false,msg:'This store is unavailable.'}];
   const products=(await q('select id,slug,title,description,price,sku,category,image_url,featured,product_snapshot from store_products where store_id=$1 and visible=true order by featured desc,sort_order,title',[store.id])).map(p=>({id:p.id,slug:p.slug,title:p.title,description:p.description,price:p.price,sku:p.sku,category:p.category,image_url:p.image_url,featured:p.featured,stock_tracked:!!(p.product_snapshot||{}).tracked,stock_qty:Number((p.product_snapshot||{}).qty)||0,details:(p.product_snapshot||{})}));
-  const settings=storeSettings(store.settings); const collections=[...new Set(products.map(p=>String(p.category||'').trim()).filter(Boolean))].map(name=>({name,slug:storeSlugify(name),count:products.filter(p=>String(p.category||'').trim()===name).length}));
+  const settings=storeSettings(store.settings); const collectionNames=[...new Set([...settings.collections,...products.map(p=>String(p.category||'').trim())].filter(Boolean))]; const collections=collectionNames.map(name=>({name,slug:storeSlugify(name),count:products.filter(p=>String(p.category||'').trim()===name).length}));
   return [200,{ok:true,store:{id:store.id,slug:store.slug,name:store.name,currency:store.currency,settings},collections,products}];
 };
 H['storefront/enquiries'] = async (req,res,user,staff) => {
@@ -1349,10 +1349,36 @@ H['storefront/enquiry/update'] = async (req,res,user,staff) => {
   const b=req.body||{}, status=['New','Contacted','Completed','Cancelled'].includes(b.status)?b.status:null;
   const paymentStatus=['proof_submitted','paid','rejected'].includes(b.payment_status)?b.payment_status:null;
   const note=b.merchant_note==null?null:String(b.merchant_note).slice(0,1000), client=await pool.connect();
-  try { await client.query('BEGIN'); await client.query('SET LOCAL ROLE strap_enquiry'); await client.query("select set_config('app.user_id',$1,true)",[ownerId]);
-    const rows=(await client.query("update store_enquiries set status=coalesce($3,status),merchant_note=coalesce($4,merchant_note),payment_status=coalesce($5,payment_status),updated_at=now() where id=$1 and store_id=$2 returning id,reference_code,status,merchant_note,payment_status,updated_at",[String(b.id||''),store.id,status,note,paymentStatus])).rows;
-    await client.query('COMMIT'); return rows.length?[200,{ok:true,enquiry:rows[0]}]:[404,{ok:false,msg:'Enquiry not found.'}];
-  } catch(e) { await client.query('ROLLBACK').catch(()=>{}); throw e; } finally { client.release(); }
+  try {
+    await client.query('BEGIN');
+    const current=(await client.query('select id,reference_code,product_price,quantity,payment_method,payment_status,gift_card_code from store_enquiries where id=$1 and store_id=$2 for update',[String(b.id||''),store.id])).rows[0];
+    if(!current){await client.query('ROLLBACK');return [404,{ok:false,msg:'Enquiry not found.'}];}
+    const confirmingGift=(paymentStatus==='paid'||status==='Completed')&&!!current.gift_card_code&&current.payment_status!=='paid';
+    if(status==='Completed'&&current.payment_method==='transfer'&&current.payment_status!=='paid'&&paymentStatus!=='paid'){
+      await client.query('ROLLBACK');return [409,{ok:false,msg:'Confirm the transfer before completing this order.'}];
+    }
+    if(confirmingGift){
+      const locked=await client.query('select blob from user_data where user_id=$1 for update',[ownerId]);
+      if(!locked.rows.length){await client.query('ROLLBACK');return [409,{ok:false,msg:'Gift card data is unavailable. Payment was not confirmed.'}];}
+      const blob=locked.rows[0].blob||{},state=parseStored(blob['ls:strap.v1'],{}),gifts=Array.isArray(state.gift)?state.gift:[];
+      const card=gifts.find(g=>String(g.code||'').toUpperCase()===String(current.gift_card_code||'').toUpperCase());
+      const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+      const today=parts.find(x=>x.type==='year').value+'-'+parts.find(x=>x.type==='month').value+'-'+parts.find(x=>x.type==='day').value;
+      const subtotal=Number(current.product_price)*Number(current.quantity);
+      const redeemed=GiftRules.redeem(card,subtotal,String(current.reference_code),today,Date.now());
+      if(!redeemed.ok){await client.query('ROLLBACK');return [409,{ok:false,msg:'Gift card could not be redeemed: '+redeemed.message}];}
+      if(!redeemed.alreadyProcessed){
+        const index=gifts.findIndex(g=>String(g.code||'').toUpperCase()===String(current.gift_card_code||'').toUpperCase());
+        if(index<0){await client.query('ROLLBACK');return [409,{ok:false,msg:'Gift card no longer exists.'}];}
+        gifts[index]=redeemed.card;state.gift=gifts;blob['ls:strap.v1']=JSON.stringify(state);
+        await client.query('update user_data set blob=$2::jsonb,updated_at=now() where user_id=$1',[ownerId,JSON.stringify(blob)]);
+      }
+    }
+    await client.query('SET LOCAL ROLE strap_enquiry');
+    await client.query("select set_config('app.user_id',$1,true)",[ownerId]);
+    const rows=(await client.query("update store_enquiries set status=coalesce($3,status),merchant_note=coalesce($4,merchant_note),payment_status=coalesce($5,payment_status),updated_at=now() where id=$1 and store_id=$2 returning id,reference_code,status,merchant_note,payment_method,payment_status,order_total,gift_card_code,updated_at",[String(b.id||''),store.id,status,note,confirmingGift?'paid':paymentStatus])).rows;
+    await client.query('COMMIT');return rows.length?[200,{ok:true,enquiry:rows[0]}]:[404,{ok:false,msg:'Enquiry not found.'}];
+  } catch(e) { await client.query('ROLLBACK').catch(()=>{});throw e; } finally { client.release(); }
 };
 H['storefront/enquiry'] = async req => {
   if(req.method!=='POST') return [405,{ok:false}];
@@ -1396,28 +1422,23 @@ H['storefront/order'] = async req => {
   try {
     await client.query('BEGIN');
     await client.query('ALTER TABLE store_enquiries ADD COLUMN IF NOT EXISTS payment_method text, ADD COLUMN IF NOT EXISTS payment_status text, ADD COLUMN IF NOT EXISTS order_total numeric, ADD COLUMN IF NOT EXISTS gift_card_code text, ADD COLUMN IF NOT EXISTS proof_data bytea, ADD COLUMN IF NOT EXISTS proof_mime text');
-    let total=Number(p.price)*quantity, giftCode=String(b.gift_card_code||'').trim().toUpperCase(), giftResult=null;
+    const subtotal=Number(p.price)*quantity, giftCode=String(b.gift_card_code||'').trim().toUpperCase(); let total=subtotal, giftDiscount=0;
     if(giftCode) {
-      const locked=await client.query('select blob from user_data where user_id=$1 for update',[ownerId]);
-      if(!locked.rows.length){await client.query('ROLLBACK');return [404,{ok:false,msg:'Gift cards are unavailable for this shop.'}];}
-      const blob=locked.rows[0].blob||{}, state=parseStored(blob['ls:strap.v1'],{}), gifts=Array.isArray(state.gift)?state.gift:[];
+      const giftRow=await client.query('select blob from user_data where user_id=$1',[ownerId]);
+      if(!giftRow.rows.length){await client.query('ROLLBACK');return [404,{ok:false,msg:'Gift cards are unavailable for this shop.'}];}
+      const blob=giftRow.rows[0].blob||{},state=parseStored(blob['ls:strap.v1'],{}),gifts=Array.isArray(state.gift)?state.gift:[];
       const card=gifts.find(g=>String(g.code||'').toUpperCase()===giftCode);
-      if(!card){await client.query('ROLLBACK');return [404,{ok:false,msg:'Gift card not found for this store.'}];}
-      const ref='WEB-'+crypto.randomBytes(8).toString('hex').toUpperCase();
       const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
       const today=parts.find(x=>x.type==='year').value+'-'+parts.find(x=>x.type==='month').value+'-'+parts.find(x=>x.type==='day').value;
-      giftResult=GiftRules.redeem(card,total,ref,today,Date.now());
-      if(!giftResult.ok){await client.query('ROLLBACK');return [409,{ok:false,msg:giftResult.message||'This gift card cannot be used.'}];}
-      total=Number(giftResult.total)||0;
-      const idx=gifts.findIndex(g=>String(g.id||'')===String(card.id||'')); if(idx>=0)gifts[idx]=giftResult.card;
-      state.gift=gifts; blob['ls:strap.v1']=JSON.stringify(state);
-      await client.query('update user_data set blob=$2::jsonb,updated_at=now() where user_id=$1',[ownerId,JSON.stringify(blob)]);
+      const quote=GiftRules.quote(card,subtotal,today);
+      if(!quote.ok){await client.query('ROLLBACK');return [409,{ok:false,msg:quote.message||'This gift card cannot be used.'}];}
+      giftDiscount=quote.discount;total=quote.total;
     }
     if(method==='transfer'&&total>0&&!proof){await client.query('ROLLBACK');return [400,{ok:false,msg:'Upload your transfer receipt to submit this order.'}];}
     await client.query("INSERT INTO store_enquiries(store_id,product_id,product_name,product_price,quantity,customer_name,customer_phone,note,source,payment_method,payment_status,order_total,gift_card_code,proof_data,proof_mime) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)",
-      [store.id,p.id,p.title,p.price,quantity,name,phone,note,method==='transfer'?'storefront_transfer':'storefront_whatsapp',method,method==='transfer'?'proof_submitted':'awaiting_contact',total,giftCode||null,proof,proof?proofType:null]);
+      [store.id,p.id,p.title,p.price,quantity,name,phone,note,method==='transfer'?'storefront_transfer':'storefront_whatsapp',method,method==='transfer'?'proof_submitted':(giftCode?'awaiting_confirmation':'awaiting_contact'),total,giftCode||null,proof,proof?proofType:null]);
     result=(await client.query("select 'ENQ-'||currval('public.store_enquiries_reference_seq')::text as reference_code")).rows[0];
-    await client.query('COMMIT'); result.total=total; result.discount=giftResult?giftResult.discount:0;
+    await client.query('COMMIT'); result.total=total; result.discount=giftDiscount;
   } catch(e) { await client.query('ROLLBACK').catch(()=>{}); throw e; } finally { client.release(); }
   return [201,{ok:true,order:result,payment_method:method}];
 };
