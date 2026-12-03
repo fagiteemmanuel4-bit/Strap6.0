@@ -1281,7 +1281,7 @@ const storeSettings = v => {
     announcement:String(s.announcement||'').slice(0,180),bannersEnabled:s.bannersEnabled===true,banners:(Array.isArray(s.banners)?s.banners:[]).slice(0,10).map(x=>({imageUrl:String(x&&x.imageUrl||'').slice(0,1000),title:String(x&&x.title||'').slice(0,100),subtitle:String(x&&x.subtitle||'').slice(0,180),link:String(x&&x.link||'').slice(0,500)})).filter(x=>x.imageUrl),deliveryFee:Math.max(0,Math.min(1e8,Number(s.deliveryFee)||0)),
     bankTransfer:{bankName:String(b.bankName||'').trim().slice(0,100),accountNumber:String(b.accountNumber||'').replace(/\s/g,'').slice(0,30),
       accountName:String(b.accountName||'').trim().slice(0,120),instructions:String(b.instructions||'').trim().slice(0,500)},
-    seoTitle:String(s.seoTitle||'').slice(0,120),seoDescription:String(s.seoDescription||'').slice(0,300),customDomainStatus:'coming_soon'};
+    collections:[...new Set((Array.isArray(s.collections)?s.collections:[]).map(x=>String(x||'').trim().slice(0,60)).filter(Boolean))].slice(0,40),seoTitle:String(s.seoTitle||'').slice(0,120),seoDescription:String(s.seoDescription||'').slice(0,300),customDomainStatus:'coming_soon'};
 };
 H['storefront'] = async (req,res,user) => {
   if(!user) return [401,{ok:false,msg:'Sign in to manage your storefront.'}];
@@ -1323,14 +1323,14 @@ H['storefront/products'] = async (req,res,user) => {
 H['storefront/products/update'] = async (req,res,user) => {
   if(!user) return [401,{ok:false}];
   const store=await storeOwner(user.id), b=req.body||{}; if(!store) return [404,{ok:false}];
-  const rows=await q('update store_products set visible=coalesce($3,visible),featured=coalesce($4,featured),sort_order=coalesce($5,sort_order),updated_at=now() where id=$1 and store_id=$2 returning id,visible,featured,sort_order',
-    [String(b.id||''),store.id,typeof b.visible==='boolean'?b.visible:null,typeof b.featured==='boolean'?b.featured:null,Number.isInteger(b.sort_order)?b.sort_order:null]);
+  const rows=await q('update store_products set visible=coalesce($3,visible),featured=coalesce($4,featured),sort_order=coalesce($5,sort_order),category=coalesce($6,category),updated_at=now() where id=$1 and store_id=$2 returning id,visible,featured,sort_order,category',
+    [String(b.id||''),store.id,typeof b.visible==='boolean'?b.visible:null,typeof b.featured==='boolean'?b.featured:null,Number.isInteger(b.sort_order)?b.sort_order:null,typeof b.category==='string'?String(b.category).trim().slice(0,100):null]);
   return rows.length?[200,{ok:true,product:rows[0]}]:[404,{ok:false,msg:'Product not found.'}];
 };
 H['storefront/public'] = async req => {
   const store=await storePublic(req.body.slug||req.query.slug); if(!store) return [404,{ok:false,msg:'This store is unavailable.'}];
   const products=(await q('select id,slug,title,description,price,sku,category,image_url,featured,product_snapshot from store_products where store_id=$1 and visible=true order by featured desc,sort_order,title',[store.id])).map(p=>({id:p.id,slug:p.slug,title:p.title,description:p.description,price:p.price,sku:p.sku,category:p.category,image_url:p.image_url,featured:p.featured,stock_tracked:!!(p.product_snapshot||{}).tracked,stock_qty:Number((p.product_snapshot||{}).qty)||0,details:(p.product_snapshot||{})}));
-  const settings=storeSettings(store.settings); const collections=[...new Set(products.map(p=>String(p.category||'').trim()).filter(Boolean))].map(name=>({name,slug:storeSlugify(name),count:products.filter(p=>String(p.category||'').trim()===name).length}));
+  const settings=storeSettings(store.settings); const collectionNames=[...new Set([...settings.collections,...products.map(p=>String(p.category||'').trim())].filter(Boolean))]; const collections=collectionNames.map(name=>({name,slug:storeSlugify(name),count:products.filter(p=>String(p.category||'').trim()===name).length}));
   return [200,{ok:true,store:{id:store.id,slug:store.slug,name:store.name,currency:store.currency,settings},collections,products}];
 };
 H['storefront/enquiries'] = async (req,res,user,staff) => {
