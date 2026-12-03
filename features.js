@@ -655,57 +655,14 @@ window.StrapFeatures = (() => {
 
   /* --- Premium plan comparison and checkout --- */
   PAGES.premium = s => {
-    const perks = [
-      'Unlimited product uploads and imports',
-      'Point of sale, sales history and revenue reports',
-      'Gift cards, collections and inventory tools',
-      'Expenses, purchase tools and advanced reporting',
-      'MCP connections and AI agent access',
-      'Branches and advanced business tools'
-    ];
-    const draw = () => {
-      const prem = S.plan === 'premium';
-      const price = billMoney(S.checkoutAmount || 4500);
-      const expiry = S.sub && S.sub.expiresAt ? billDate(S.sub.expiresAt) : 'your paid expiry date';
-      s.set(head('Plans & billing') +
-        '<div class="bill-intro">Choose the Strap plan that fits your business. Your account data stays yours if Premium access expires.</div>' +
-        '<section class="bill-hero"><div class="bill-hero-top"><span>Your current plan</span>' + billStatus(prem ? 'active' : 'free') + '</div>' +
-        '<h2>' + (prem ? 'Strap Premium is active' : 'Start with the essentials') + '</h2>' +
-        '<p>' + (prem ? 'Your Premium access is verified by Strap and remains available until ' + esc(expiry) + '.' : 'You are currently using the Free plan. Upgrade when you are ready for the full Strap toolkit.') + '</p>' +
-        '<div class="bill-hero-foot"><b>' + (prem ? 'Premium' : 'Free') + '</b><small>' + (prem ? 'Manual renewal · 30-day access' : 'No subscription required') + '</small></div></section>' +
-        '<div class="bill-price-grid"><article class="bill-price-card"><h3>Free</h3><div class="bill-price">₦0</div><p>For getting started and managing a small catalogue.</p><ul><li>Up to 30 products</li><li>Core store workspace</li><li>Basic product management</li><li>No recurring charge</li></ul>' +
-        (!prem ? '<button class="bill-secondary" type="button" disabled>Current plan</button>' : '') + '</article>' +
-        '<article class="bill-price-card featured"><h3>Strap Premium</h3><div class="bill-price">' + price + '<small class="bill-price-period"> / 30 days</small></div><p>Full business tools with secure payment through Flutterwave.</p><ul>' +
-        perks.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
-        (prem ? '<button class="bill-primary" type="button" data-fx="billing-subscription">Manage subscription</button>' : (S.checkoutReady ? '<button class="bill-primary" type="button" data-up>Continue to secure payment</button>' : '<button class="bill-primary" type="button" disabled>Checkout temporarily unavailable</button>')) +
-        '</article></div>' +
-        '<div class="bill-note"><b>Clear billing terms.</b> Premium is currently one 30-day plan with manual renewal. The introductory price applies to the first three successful payments; the standard price applies afterwards. Strap does not automatically charge your card or store your card number or CVV. Annual billing, prorated plan changes and saved-card management are not currently offered.</div>' +
-        (prem ? '<div class="bill-actions"><button class="bill-secondary" data-fx="billing-overview">Open billing overview</button><button class="bill-primary" data-fx="billing-renew">Renew Premium</button></div>' : '<p class="bill-help">You will complete payment on Flutterwave’s secure checkout. Premium access is activated only after Strap verifies the transaction.</p>'));
-    };
-    const checkPlan = () => refreshPlan().then(result => {
-      if (!result.verified) {
-        s.retry = checkPlan;
-        s.set(head('Plans & billing') + billError('Plan status unavailable', 'Strap could not verify your current plan. Your access has not been changed. Check your connection and try again.'));
-        return;
-      }
-      s.retry = null;
-      draw();
-    });
-    s.set(head('Plans & billing') + '<div class="bill-loading">Verifying your current plan…</div>');
-    checkPlan();
-    s.el.addEventListener('click', async e => {
-      const b = e.target.closest('[data-up]');
-      if (!b || b.disabled) return;
-      b.disabled = true;
-      b.setAttribute('aria-busy', 'true');
-      b.textContent = 'Opening secure checkout…';
-      const result = await api.checkout();
-      if (!result || !result.ok) {
-        b.disabled = false;
-        b.removeAttribute('aria-busy');
-        b.textContent = 'Try again';
-      }
-    });
+    const active = S.plan === 'premium';
+    s.set(head('crown', 'Premium') +
+      '<section class="pg-empty" style="max-width:560px;margin:32px auto;text-align:center">' +
+      '<div style="margin:0 auto 18px;width:64px;height:64px;display:grid;place-items:center;border-radius:20px;background:#f2f3ed;color:#20231d">' + ic('crown',32,1.8) + '</div>' +
+      '<h2>Coming soon</h2>' +
+      '<p>Strap Premium is being prepared. More details will appear here when the experience is ready.</p>' +
+      (active ? '<p>Your existing access is active.</p>' : '') +
+      '</section>');
   };
 
   /* ===== Server-authoritative plan state ===== */
@@ -745,7 +702,7 @@ window.StrapFeatures = (() => {
   S.notifs = S.notifs || []; S.account = S.account || { status: 'active' }; S.reports = S.reports || []; S.lowSeen = S.lowSeen || [];
   try { const q = new URLSearchParams(location.search).get('account'); if (['active', 'review', 'suspended'].includes(q)) { S.account = { status: q, ticket: q === 'review' ? 'RV-48213' : '', at: Date.now() }; save(); } } catch (e) {}
     /* ===== notifications ===== */
-  const NT = { sale: ['receipt', 'Sales'], stock: ['inbox', 'Stock'], security: ['shield', 'Security'], staff: ['users', 'Team'], plan: ['flash', 'Plan'], account: ['info', 'Account'], help: ['chat', 'Support'] };
+  const NT = { sale: ['receipt', 'Sales'], stock: ['inbox', 'Stock'], security: ['shield', 'Security'], staff: ['users', 'Team'], plan: ['crown', 'Plan'], account: ['info', 'Account'], help: ['chat', 'Support'] };
   let bellEl = null;
   const unread = () => S.notifs.filter(n => !n.read).length;
   const refreshBell = () => { const d = bellEl && $('i', bellEl); if (d) d.style.display = unread() ? '' : 'none'; };
