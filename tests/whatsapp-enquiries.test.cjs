@@ -72,3 +72,11 @@ test('legacy storefront checkout and template files are no longer build inputs',
   assert.doesNotMatch(vite, /bloomshopTheme|bloomshop-theme-entry/);
   assert.doesNotMatch(html, /storefront-admin\.css/);
 });
+
+
+test('dashboard new-customer metric uses saved customer records instead of a fixed zero', () => {
+  const features = read('features.js');
+  assert.match(features, /StrapStore\.records\('customers'\)/);
+  assert.match(features, /customers, stock:/);
+  assert.doesNotMatch(features, /customers:\s*0/);
+});
