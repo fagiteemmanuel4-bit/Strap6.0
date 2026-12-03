@@ -100,3 +100,16 @@ test('dashboard accepts only the server-bootstrapped staff session and does not 
   assert.doesNotMatch(dashboard, /sessionStorage\.removeItem\('staff\.session'\)/);
   assert.doesNotMatch(dashboard, /const STAFF = null/);
 });
+
+
+test('merchant banner manager supports individual artwork, preview, ordering and deletion', () => {
+  const pages = read('pages.js');
+  assert.match(pages, /function bannerRows\(\)/);
+  assert.match(pages, /data-banner-file=/);
+  assert.match(pages, /data-banner-up=/);
+  assert.match(pages, /data-banner-down=/);
+  assert.match(pages, /data-banner-delete=/);
+  assert.match(pages, /data-banner-add/);
+  assert.match(pages, /banners\.length>=10/);
+  assert.match(pages, /Upload banner artwork/);
+});
