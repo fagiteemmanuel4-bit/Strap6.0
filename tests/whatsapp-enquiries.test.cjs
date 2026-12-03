@@ -91,3 +91,12 @@ test('Premium entry remains Coming soon and does not expose a checkout action', 
   assert.match(settings, /fx\('premium', 'crown', 'Plan'/);
   assert.doesNotMatch(dashboard, /Renew Premium|Subscription management/);
 });
+
+
+test('dashboard accepts only the server-bootstrapped staff session and does not erase it', () => {
+  const dashboard = read('dashboard.js');
+  assert.match(dashboard, /sessionStorage\.getItem\('staff\.session'\)/);
+  assert.match(dashboard, /parsedStaff\.id && parsedStaff\.role && Array\.isArray\(parsedStaff\.allowedRoutes\)/);
+  assert.doesNotMatch(dashboard, /sessionStorage\.removeItem\('staff\.session'\)/);
+  assert.doesNotMatch(dashboard, /const STAFF = null/);
+});
