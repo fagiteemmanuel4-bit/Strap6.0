@@ -113,3 +113,20 @@ test('merchant banner manager supports individual artwork, preview, ordering and
   assert.match(pages, /banners\.length>=10/);
   assert.match(pages, /Upload banner artwork/);
 });
+
+
+test('merchant can create custom collections and assign products', () => {
+  const api = read('api/[...route].js'), pages = read('pages.js');
+  assert.match(api, /collections:\[\.\.\.new Set\(\(Array\.isArray\(s\.collections\)/);
+  assert.match(api, /category=coalesce\(\$6,category\)/);
+  assert.match(api, /collectionNames=\[\.\.\.new Set\(\[\.\.\.settings\.collections/);
+  assert.match(pages, /data-collection-add/);
+  assert.match(pages, /data-collection-remove=/);
+  assert.match(pages, /data-category=/);
+});
+
+test('bank-transfer WhatsApp handoff links the seller to the enquiry dashboard', () => {
+  const shop = read('whatsapp-shop.js');
+  assert.match(shop, /Review order and receipt:/);
+  assert.match(shop, /dashboard\.html#orders/);
+});
