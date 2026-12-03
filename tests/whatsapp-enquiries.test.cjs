@@ -80,3 +80,14 @@ test('dashboard new-customer metric uses saved customer records instead of a fix
   assert.match(features, /customers, stock:/);
   assert.doesNotMatch(features, /customers:\s*0/);
 });
+
+
+test('Premium entry remains Coming soon and does not expose a checkout action', () => {
+  const features = read('features.js'), dashboard = read('dashboard.js'), settings = read('settings.js');
+  assert.match(features, /PAGES\.premium = s =>/);
+  assert.match(features, /Coming soon/);
+  assert.doesNotMatch(features.slice(features.indexOf('PAGES.premium = s =>'), features.indexOf('Server-authoritative plan state')), /data-up|Continue to secure payment/);
+  assert.match(dashboard, /\['premium', 'Premium', 'crown', 'soon'\]/);
+  assert.match(settings, /fx\('premium', 'crown', 'Plan'/);
+  assert.doesNotMatch(dashboard, /Renew Premium|Subscription management/);
+});
