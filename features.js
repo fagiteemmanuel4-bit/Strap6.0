@@ -855,9 +855,9 @@ window.StrapFeatures = (() => {
   wrapProducts();
 
   /* ===== dashboard: real numbers, get-started cards ===== */
-  const stats = () => { const l = items(), ds = StrapStore.dayStats(), rev = StrapStore.earned(1), y = StrapStore.earned(2) - rev;
+  const stats = () => { const l = items(), ds = StrapStore.dayStats(), rev = StrapStore.earned(1), y = StrapStore.earned(2) - rev, today = StrapStore.dayKey(), customers = StrapStore.records('customers').filter(c => c && StrapStore.dayKey(Number(c.createdAt)||0) === today).length;
     const hourly = Array.from({ length: 12 }, (_, i) => StrapStore.state.payments.filter(p => StrapStore.dayKey(p.ts) === StrapStore.dayKey() && Math.floor(new Date(p.ts).getHours() / 2) <= i).reduce((a, p) => a + p.amount, 0));
-    return { revenue: rev, deltaPct: y > 0 ? Math.round((rev - y) / y * 1000) / 10 : null, hourly, sold: ds.items, orders: ds.count, customers: 0, stock: l.reduce((a, p) => a + (+p.qty || 0), 0), products: l.length, low: l.filter(p => p.tracked && (+p.qty || 0) <= 5).length }; };
+    return { revenue: rev, deltaPct: y > 0 ? Math.round((rev - y) / y * 1000) / 10 : null, hourly, sold: ds.items, orders: ds.count, customers, stock: l.reduce((a, p) => a + (+p.qty || 0), 0), products: l.length, low: l.filter(p => p.tracked && (+p.qty || 0) <= 5).length }; };
   const GS = [['product', 'Add your first product', 'Start your catalogue by hand or by import.', 'tag', () => items().length > 0, 'addp'], ['pin', 'Set your activity PIN', 'Protect closing sales and important actions.', 'shield', () => StrapStore.hasPin(), 'pin'],
     ['sale', 'Make your first sale', 'Open the sales desk and ring up a sale.', 'receipt', () => StrapStore.state.sales.length > 0, 'new-sale'], ['staff', 'Add a staff member', 'Give your team their own login.', 'users', () => S.staff.length > 0, 'staff'],
     ['2fa', 'Turn on 2FA', 'Add a second step to keep your account safe.', 'lock', () => S.twofa.on, 'security']];
