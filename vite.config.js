@@ -31,6 +31,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         home: resolve(root, 'index.html'),
+        landing: resolve(root, 'landing.html'),
         dashboard: resolve(root, 'dashboard.html'),
         legal: resolve(root, 'legal.html'),
         support: resolve(root, 'support.html'),
