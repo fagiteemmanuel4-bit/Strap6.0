@@ -6,7 +6,7 @@ window.StrapFeatures = (() => {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const KEY = 'strap.f1';
-  const LIM = { free: { branches: 1, staff: 0, products: 30, imports: 30 }, premium: { branches: 1e6, staff: 1e6, products: 1e6, imports: 1e6 } };
+  const LIM = { free: { branches: 1, staff: 0, products: 30, imports: 30 }, premium: { branches: 1e6, staff: 50, products: 1e6, imports: 1e6 } };
   const mkey = () => new Date().toISOString().slice(0, 7);
   let S = { plan: 'free', branches: [{ id: 'b0', name: 'Main branch' }], active: 'b0', staff: [], imports: { m: mkey(), n: 0 }, theme: 'light', twofa: { on: false, secret: '' },
     backup: { email: '', phone: '' }, mcp: [], transfers: [], dismissed: [] };
@@ -877,7 +877,7 @@ window.StrapFeatures = (() => {
   const FLOWS = { branchsw: branchFlow, branches: branchFlow };
   function open(key) {
     if (key === 'premium') { cover('Opening Premium', () => screen('', PAGES.premium)); return true; }
-    if (['branches','branchsw','transfers'].includes(key) && S.plan !== 'premium') { gate('This business feature is included with Strap Premium.'); return true; }
+    if (['branches','branchsw','transfers','inventory','purchase','collections','gift','mcp','growth','new-sale','sales-today','sales-history'].includes(key) && S.plan !== 'premium') { gate('This business feature is included with Strap Premium.'); return true; }
     if (FLOWS[key]) { FLOWS[key](); return true; }
     if (!PAGES[key]) return false;
     cover(key === 'delete' ? 'One moment' : 'Opening', () => screen('', PAGES[key])); return true;
