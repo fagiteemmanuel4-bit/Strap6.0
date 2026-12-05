@@ -679,6 +679,7 @@ H['staff/list'] = async (req,res,user,staff) => {
 H['staff/create'] = async (req,res,user,staff) => {
   if(!user || staff) return [403,{ok:false,msg:'Only the business owner can add staff.'}];
   const ownerId=user.id;
+  if(!await premiumActive(ownerId)) return [403,{ok:false,code:'PREMIUM_REQUIRED',msg:'Staff accounts require Strap Premium.'}];
   const b=req.body||{}, name=String(b.name||'').trim().slice(0,80), role=String(b.role||''), email=lower(b.email), pin=String(b.pin||''), branchId=b.branch||null;
   if(!name||!staffAccess(role).allowedRoutes.length||!emailRe.test(email)||!/^[0-9]{6}$/.test(pin)) return [400,{ok:false,msg:'Check the staff name, role, email and 6-digit PIN.'}];
   if(/^(\d)\1{5}$/.test(pin)||'0123456789'.includes(pin)||'9876543210'.includes(pin)) return [400,{ok:false,msg:'Choose a less predictable 6-digit PIN.'}];
@@ -686,7 +687,7 @@ H['staff/create'] = async (req,res,user,staff) => {
   const branches=Array.isArray(f1.branches)?f1.branches:[{id:'b0'}];
   const used=Number((await q('select count(*)::int as n from staff_accounts where owner_id=$1 and status=\'active\'',[ownerId]))[0].n||0);
   const savedPlan=parseStored(stateRow&&stateRow.blob&&stateRow.blob['ls:strap.plan'],{});
-  const maxStaff=f1.plan==='premium'||savedPlan.status==='active'?50:3;
+  const maxStaff=50;
   if(used>=maxStaff) return [403,{ok:false,code:'STAFF_LIMIT',msg:`Your current plan allows ${maxStaff} staff accounts.`}];
   const availableBranches=branches;
   if(branchId&&!availableBranches.some(x=>String(x.id)===String(branchId))) return [400,{ok:false,msg:'Choose a valid branch for this staff member.'}];
@@ -1202,8 +1203,8 @@ H['data'] = async (req, res, user, staff) => {
     const hasNew=(nextRows,oldRows)=>{const key=x=>String(x&&(x.id||x.code||x.no||x.ref)||JSON.stringify(x));const seen=new Set((Array.isArray(oldRows)?oldRows:[]).map(key));return (Array.isArray(nextRows)?nextRows:[]).some(x=>{const k=key(x);if(seen.has(k))return false;seen.add(k);return true;});};
     if(!paid) {
       if(hasNew(nextState.sales,oldState.sales)||hasNew(nextState.payments,oldState.payments)||
-         hasNew(nextState.gift,oldState.gift)||hasNew(nextState.collections,oldState.collections))
-        return [403,{ok:false,code:'PREMIUM_REQUIRED',msg:'Sales, gift cards and collections require Strap Premium.'}];
+         hasNew(nextState.gift,oldState.gift)||hasNew(nextState.collections,oldState.collections)||hasNew(nextState.purchase,oldState.purchase)||hasNew(nextState.transfers,oldState.transfers))
+        return [403,{ok:false,code:'PREMIUM_REQUIRED',msg:'Sales, gift cards, collections, purchase orders and transfers require Strap Premium.'}];
       const nextF1=parseStored(b['ls:strap.f1'],{}), oldF1=parseStored(oldBlob['ls:strap.f1'],{});
       if(hasNew(nextF1.mcp,oldF1.mcp)||hasNew((nextF1.branches||[]).filter(x=>String(x&&x.id)!=='b0'),(oldF1.branches||[]).filter(x=>String(x&&x.id)!=='b0'))||hasNew(nextF1.staff,oldF1.staff))
         return [403,{ok:false,code:'PREMIUM_REQUIRED',msg:'MCP, branches and staff require Strap Premium.'}];
