@@ -32,31 +32,27 @@ function preserveLegacyAssets() {
         execFileSync('unzip', ['-q', resolve(root, 'strap-landing-site-v2.zip'), '-d', landingTemp]);
         const source = resolve(landingTemp, 'strap-site-v2');
         let landingHtml = readFileSync(resolve(source, 'index.html'), 'utf8');
-        const authBridge = `<script data-strap-auth-navigation>
-(() => {
-  const signIn = /log\\s*in|sign\\s*in|login|signin/i;
-  const signUp = /create.{0,24}(account|store|shop)|sign\\s*up|register|get\\s+started|start.{0,20}(free|selling|trial|store)|try.{0,12}strap/i;
-  document.addEventListener('click', event => {
-    const control = event.target && event.target.closest
-      ? event.target.closest('a,button,[role="button"],input[type="button"],input[type="submit"]')
-      : null;
-    if (!control) return;
-    const label = [control.innerText, control.value, control.getAttribute('aria-label'), control.getAttribute('title')].filter(Boolean).join(' ');
-    const href = control.getAttribute('href') || '';
-    const destination = signIn.test(label) || /(?:login|sign-in|signin)(?:\\.html)?(?:[?#]|$)/i.test(href)
-      ? 'login'
-      : signUp.test(label) || /(?:signup|sign-up|register)(?:\\.html)?(?:[?#]|$)/i.test(href)
-        ? 'signup'
-        : '';
-    if (!destination) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    window.location.assign('/auth.html#' + destination);
-  }, true);
-})();
-</script>`;
+        const authBridge = [
+          '<script data-strap-auth-navigation>',
+          '(() => {',
+          '  const signIn = /log\\s*in|sign\\s*in|login|signin/i;',
+          '  const signUp = /create.{0,24}(account|store|shop)|sign\\s*up|register|get\\s+started|start.{0,20}(free|selling|trial|store)|try.{0,12}strap/i;',
+          '  document.addEventListener("click", event => {',
+          '    const control = event.target && event.target.closest ? event.target.closest(\'a,button,[role="button"],input[type="button"],input[type="submit"]\') : null;',
+          '    if (!control) return;',
+          '    const label = [control.innerText, control.value, control.getAttribute("aria-label"), control.getAttribute("title")].filter(Boolean).join(" ");',
+          '    const href = control.getAttribute("href") || "";',
+          '    const destination = signIn.test(label) || /(?:login|sign-in|signin)(?:\\.html)?(?:[?#]|$)/i.test(href) ? "login" : signUp.test(label) || /(?:signup|sign-up|register)(?:\\.html)?(?:[?#]|$)/i.test(href) ? "signup" : "";',
+          '    if (!destination) return;',
+          '    event.preventDefault();',
+          '    event.stopImmediatePropagation();',
+          '    window.location.assign("/auth.html#" + destination);',
+          '  }, true);',
+          '})();',
+          '</script>'
+        ].join('\n');
         if (!landingHtml.includes('data-strap-auth-navigation')) {
-          landingHtml = landingHtml.replace(/<\\/head>/i, authBridge + '\\n</head>');
+          landingHtml = landingHtml.replace(/<\/head>/i, authBridge + '\n</head>');
         }
         writeFileSync(resolve(out, 'index.html'), landingHtml, 'utf8');
 
