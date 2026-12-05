@@ -13,7 +13,8 @@ window.StrapFeatures = (() => {
   try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
   S.theme = 'light'; // Appearance controls are temporarily unavailable.
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-  S.plan = 'free'; // The server is the only authority for Premium access.\n  const lim = () => LIM[S.plan === 'premium' ? 'premium' : 'free'];
+  S.plan = 'free'; // The server is the only authority for Premium access.
+  const lim = () => LIM[S.plan === 'premium' ? 'premium' : 'free'];
   let ctx = null;
   // Keep gated navigation paused until the server has verified the current plan.
   let planVerified = false, planPromise = null;
