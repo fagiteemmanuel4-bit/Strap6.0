@@ -2,10 +2,6 @@
   "cleanUrls": false,
   "rewrites": [
     {
-      "source": "/",
-      "destination": "/landing.html"
-    },
-    {
       "source": "/sitemap.xml",
       "destination": "/api/storefront/sitemap"
     },
